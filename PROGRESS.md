@@ -1,11 +1,21 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-07 ~22:15 IST by Claude Code (end of Phase 3)._
+_Last updated: 2026-12-07 ~23:45 IST by Claude Code (end of Phase 4)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 3 (core interactive travel canvas) is implemented and verified** locally (typecheck, lint, 142 tests, build) **and on the hosted Supabase project** (migration 0003 applied by the owner; 43-check live multi-user API run; two-session browser walkthrough). See §7a for exactly what was and was not verified. **Phase 3 is committed locally only — not pushed (needs the owner's OK).**
+- **Phase 4 (location groups, stop categories, transport connectors) is implemented and verified** locally (typecheck, lint, **177 tests**, build) **and against the hosted Supabase project** (migration **0004 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 16-check live multi-user API run; two-session browser walkthrough). See §4b and §7b. **Phase 4 is committed locally only — not pushed (needs the owner's OK).** Pushing is safe for the live site because 0004 is already applied.
+- **Phase 3** (core interactive travel canvas) is verified (§7a) and pushed (`f124a88`, docs `9bddb11`).
+
+### What works in Phase 4 (verified — see §7b)
+- **Location groups** (e.g. "Delhi") gather a contiguous run of real stops. On the canvas a group is either an **expanded container** (dashed terracotta frame, header with name, stop count, derived date range, "+ add stop", details, collapse) with its stops and internal connections inside, or a **collapsed postcard card** (name, stamp icon, count, date range, Expand, details). Collapse/expand is **personal** (this browser only, `localStorage`), "Collapse all / Expand all" in the toolbar, and a "Places…" jump menu.
+- When collapsed, the connections into and out of the group attach to the card and keep their **real leg ids** (mode badge, "+" and details still act on the real stops); internal connections are hidden, never deleted.
+- **Create**: "Add location group" (name + where in the route + first stop) — a group is never empty; or "Start a new group with this stop" from a stop's panel. **Add stops**: "+" in the group header (end of group), "+" on any connection inside the group (automatically joins it), optional "Add to X" when inserting next to a group, "Bring in" the adjacent stop from the group panel, "Add to X" from a neighbouring stop's panel. **Remove** a first/last stop from the group (middle stops are refused because the group would split). **Rename / notes** (version-guarded). **Move the whole group** earlier/later; **change its chapter**; **Ungroup** (confirmation; stops, connections and notes stay). No nesting.
+- **Positions**: dragging a group header moves the whole container (children follow); stops inside keep their own offset relative to the container; Auto Arrange resets stops and groups. Dragging never changes order or membership.
+- **Stop categories**: Transit (slate, ticket-stub detail), Accommodation (mustard band; check-in/check-out are separate stops), Activity / stop (forest + terracotta pin) with 12 kinds (tea break, food, sightseeing, adventure, shopping, religious, rest, fuel, photo, entertainment, nature, custom). Node footer has a reserved indicators slot (no fake data).
+- **Transport connectors**: car/cab (road), bus (wider road, mustard lane marks), train (sleepers + rails), flight (arched dashed), bike (narrow lane), walking (dotted), metro (gold line with light core), unspecified (neutral dashes + "Choose mode"); every line has a direction arrow. Only the **selected** connection animates its vehicle; a toolbar toggle turns motion off, and it starts off when the OS asks for reduced motion.
+- **Timeline**: groups are expandable headings (`<details>`) containing their stops and internal connections; the connection leaving the group follows it.
 - Phase 2 (trips, invitations, workspace shell) is hosted-verified and pushed (`18a093c`); the owner has **not yet personally tested Phase 2 or 3**.
 - Git: local `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (**private**; must be made public before submission).
 - **Deployed on Vercel (2026-12-07 ~22:50 IST): https://trip-split-olive.vercel.app/** — auto-redeploys on every push to `main`. Supabase Auth Site URL = that URL; redirect list = `https://trip-split-olive.vercel.app/**` + `http://localhost:5173`. Verified: landing, `/login` and deep-link rewrite load with no console errors; signed-out `/trips` redirects to login; **the owner confirmed sign-in works on the live site**. Not yet verified by me on the live site: create trip / canvas / two-user sync (identical code paths were verified locally against the same hosted database). The live site and local dev share one Supabase project, so tester data mixes with dev data.
@@ -31,7 +41,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - **Clipboard success path**: the in-app browser pane blocks clipboard writes, so only the "text is selected — press Ctrl+C" fallback was seen. Copy-to-clipboard in a normal Chrome/Edge tab is **untested**.
 - Only one browser engine (the app's built-in Chromium) was used; no Firefox/Safari run.
 - Realtime **reconnect** behaviour (network drop → resubscribe → refetch) was not tested; only live delivery and tab-focus refetch.
-- Hosted `supabase/tests/verify_security.sql` was **not re-run after migrations 0002/0003** (the same script, now with Phase 3 checks 31–47, passes in PGlite; the live API runs cover the surface). **Owner: please run it in the SQL editor; it must end with `ALL SECURITY CHECKS PASSED`.**
+- Hosted `supabase/tests/verify_security.sql` (checks 1–60, incl. Phase 4 checks 48–60) was **run by the owner after applying 0004 and passed** (owner's report, 2026-12-07 ~23:25 IST; I did not see the output myself).
 - Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
 - Deployed to Vercel (see §1); clipboard copy and real-device touch on the live URL still untested.
 - Invitation **expiry** does not exist (codes are static; replace/disable is the revocation). `join_trip` still has no attempt throttling.
@@ -44,10 +54,10 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 0 Context & architecture | ✅ done |
 | 1 Scaffold, DB foundation, auth, first deploy | ✅ code + hosted Supabase verified; 🟡 **Vercel deploy still pending** |
 | 7a Finance core (pure TS + tests) — *proposed early/parallel* | ⏳ not started |
-| 2 Trip creation, join, workspace shell | ✅ done (hosted-verified; push + deploy pending) |
-| 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; push pending) |
+| 2 Trip creation, join, workspace shell | ✅ done (hosted-verified, pushed, deployed) |
+| 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; pushed + deployed) |
 | 3b Canvas shell | ✅ done (see above) |
-| 4 Groups, node types, transport connectors | ⏳ |
+| 4 Groups, node types, transport connectors | ✅ done (hosted-verified; **committed locally, push pending owner OK**) |
 | 5 Details panel, timing, day partitions | ⏳ |
 | 6 Collaboration, roles, participation | ⏳ |
 | 7 Expense engine & estimates | ⏳ |
@@ -64,7 +74,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001, 0002 and 0003 applied**; `verify_security.sql` passed after 0001 (re-run needed); "Confirm email" OFF; `.env.local` written (git-ignored) | Optionally re-run `verify_security.sql` after 0002 |
+| Supabase project | ✅ migrations **0001–0004 applied**; `verify_security.sql` passed after 0004 (owner-run); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
 | Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
@@ -122,6 +132,25 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **Mutation safety.** No optimistic updates. Structural RPCs lock `trip_routes`, check `expected_revision`, validate invariants (`route_assert_valid`) and roll back on any violation. Field edits send only changed columns with `.eq('version', n)`. Realtime and tab-focus events re-pull one consistent `get_route` snapshot.
 
+## 4b. Implemented in Phase 4
+
+**New dependencies: none.**
+
+**Migration** `supabase/migrations/0004_location_groups.sql` (forward-only; full reference in `docs/DATABASE.md` → "Migration 0004"):
+- Tables `location_groups` (id, trip_id, name 1–80, notes ≤ 2000, version, soft delete) and `group_layout` (trip_id, group_id, dx, dy); column `stops.group_id` with a composite FK `(trip_id, group_id)` so a stop can only point at a group of its own trip.
+- Invariants (`route_assert_groups`, called from `route_assert_valid` at the end of every structural RPC): no live stop in a deleted group, **no empty live group** (cleanup removes emptied groups), **one chapter per group**, **contiguity** (a group's stops form one run). Violations roll the whole RPC back (`group_not_contiguous`, `group_mixed_sections`).
+- RPCs (all revision-guarded except the visual one): `insert_stop` (+`p_group_id`, `p_new_group_name`; forced into a group when inserted between two of its stops; `group_nesting`), `create_group`, `set_stop_group` (add/remove an edge stop), `ungroup`, `move_group`, `set_group_section`, `set_group_position` (visual only, no revision bump); `move_stop` now uses a generic block swap (`route_move_block`: an ungrouped stop or a whole group jumps the whole neighbouring group; a grouped stop reorders only inside its group, `move_leaves_group`); `delete_stop`, `reset_layout`, `get_route` (+`groups`, `group_layout`) updated.
+- RLS: members read; clients may UPDATE only `location_groups.name/notes` (version-guarded); every structural change goes through the RPCs. Both tables are in the realtime publication.
+
+**Code**
+- Pure/tested: `src/domain/route.ts` (groups in the model: `items`, `groupStops`, `checkMove`/`checkGroupMove`, `insertGroupChoice`, `joinableNeighbours`, `joinableGroups`, `canLeaveGroup`, `groupSectionOptions`, `groupTimeRange`), `src/domain/layout.ts` (rewritten: group containers/cards, child-relative positions), `src/domain/groupView.ts` (new: visible/hidden legs for a collapse state), `src/domain/transport.ts` (categories + 25 kinds), `src/domain/zonedTime.ts` (+`formatZonedDayRange`). Tests: `src/domain/groups.test.ts` (new), `route.test.ts` updated.
+- Data: `src/services/route.ts` (+group RPCs, `updateGroup`, `saveGroupPosition`), `src/types/database.ts`, `src/features/trips/messages.ts` (8 new error messages).
+- UI: `src/features/route/GroupNode.tsx` (new), `useCollapsedGroups.ts` (new), `TravelCanvas.tsx`, `StopNode.tsx`, `LegEdge.tsx`, `icons.tsx`, `canvasActions.ts`, `DetailsPanel.tsx` (+group panel, stop "Location group" section), `InsertStopDialog.tsx` (+group targets), `schemas.ts`, `RouteProvider.tsx`/`routeContext.ts`; `CanvasView.tsx`, `TimelineView.tsx`; `src/styles/tokens.css` (+slate, slate-deep, mustard-deep).
+- DB tests: `tests/db/groups.test.ts` (20 new), `supabase/tests/verify_security.sql` checks 48–60.
+- Screenshots: `docs/screenshots/phase4-*.jpg`.
+
+**Group layout and persistence.** Order and membership live only in the database (`stops.order_key`, `stops.group_id`), changed only by revision-guarded RPCs. The layout is derived: each chapter lays out its *items* (standalone stops and groups) left to right; a collapsed group takes a card slot, an expanded group takes a container sized from its stops, and its stops are React Flow child nodes positioned **relative to the container** (activities on the lower row, as elsewhere). Saved drags are offsets from those slots: `stop_layout` for stops (relative to the container for grouped stops), `group_layout` for the container/card. Joining or leaving a group resets that stop's offset (its coordinate space changed). Collapse state is personal (`localStorage` key `tripsplit:collapsed-groups:<tripId>`, default expanded) and changes only the view.
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -154,21 +183,37 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-07 | **Phase 3:** moving a stop swaps it with its neighbour and adopts the neighbour's chapter; chapters must stay monotonic (departure → exploration → return); anchors cannot be moved or deleted. | Decided |
 | 2026-12-07 | **Phase 3:** on-canvas mode/"+" buttons are counter-scaled up to 2× when zoomed out so touch targets stay ≈ 44 px; the canvas opens at ≥ 55 % zoom (fit-all stays available from the Fit button). | Decided |
 | 2026-12-07 | **Phase 3:** edit rights = any active member (Admin or Member) of a non-completed trip, as briefed. PROJECT_PLAN §12's matrix is unchanged for later phases. | Decided |
+| 2026-12-07 | **Phase 4:** a location group is born with its first stop and is removed automatically when its last stop leaves — empty groups never exist, so they can't create phantom stops or legs. | Decided |
+| 2026-12-07 | **Phase 4:** groups must be contiguous and in one chapter; only a group's first/last stop can leave it; groups never nest; inserting between two stops of a group puts the new stop in that group. Enforced in SQL, mirrored in `domain/`. | Decided |
+| 2026-12-07 | **Phase 4:** "deleting" a group = **Ungroup** only (stops, legs, notes stay). Deleting stops stays a per-stop action. | Decided |
+| 2026-12-07 | **Phase 4:** collapse/expand is personal presentation state in `localStorage` (default expanded), never written to the DB. | Decided |
+| 2026-12-07 | **Phase 4:** group drag = `group_layout` offset of the container; grouped stops' offsets are relative to their container; a membership change resets that stop's offset. | Decided |
+| 2026-12-07 | **Phase 4:** the group date range is derived from the stops' times, never stored. | Decided |
+| 2026-12-07 | **Phase 4:** the old `location_group` stop category is kept as the legacy "Place" category (used by the three anchors; `ensure_route` uses the literal) and hidden from new-stop pickers; groups are a separate table. Renaming the enum value was not worth the risk. | Decided |
+| 2026-12-07 | **Phase 4:** the start/return anchors are not offered as "join group" suggestions (the DB would allow it); groups containing an anchor cannot change chapter. | Decided |
+| 2026-12-07 | **Phase 4:** vehicle animation only on the selected connection; toggle in the zoom panel; off by default under `prefers-reduced-motion`. | Decided |
+| 2026-12-07 | **Phase 4 fix (Phase 3 bug):** React Flow 13 treats numeric `padding` as **pixels**; fit/jump now use percentage strings (`'5%'`, `'8%'`), so Jump-to-chapter really fits the chapter. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
 **Done 2026-12-07 on the hosted project** — see §7. To re-run the live API script: it lives outside the repo (session scratchpad), so it is not reproducible from the repo; the equivalent DB behaviour is covered by `tests/db/rls.test.ts`.
 
 ### Cleaning up test data on the hosted project
-Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order (the first four statements are new since Phase 3 — route tables also restrict deletes):
+Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order (route tables since Phase 3, group tables since Phase 4 — `location_groups` must go **after** `stops`, which reference it):
 ```sql
 delete from public.stop_layout
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.group_layout
  where trip_id in (select id from public.trips
                     where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
 delete from public.legs
  where trip_id in (select id from public.trips
                     where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
 delete from public.stops
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.location_groups
  where trip_id in (select id from public.trips
                     where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
 delete from public.trip_routes
@@ -182,7 +227,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -214,16 +259,37 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Mobile 375×812 | ✅ no horizontal overflow; bottom sheet for details (mode buttons readable, 44 px); bottom tab bar; on-canvas buttons 44 px after counter-scaling fix |
 | Not verified | ⚠️ real touch gestures/pinch on a physical device (emulation sends mouse events); other browsers; screen reader; hosted `verify_security.sql`; true many-client parallel load beyond the 2- and 3-way tests |
 
+## 7b. Phase 4 test results (2026-12-07 ~23:40 IST, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ✅ 0 errors, 0 warnings |
+| `npx vitest run` | ✅ 9 files, **177 tests** (108 DB: 20 new group tests + Phase 3 route tests unchanged + `verify_security.sql` checks 1–60 in PGlite; 69 unit incl. new `groups.test.ts`) |
+| `npm run build` | ✅ |
+| Group DB tests (`tests/db/groups.test.ts`) | ✅ creation via insert / `create_group`, forced join between two group stops, optional adjacent join, no nesting, name validation, mixed chapters refused, contiguity (non-adjacent add refused, middle removal refused), empty group auto-removed, ungroup keeps stops/legs, whole-group jumps, legs re-pointed, internal-only moves, origin blocked, chapter adoption, `set_group_section`, stale revision on 5 RPCs, position has no revision bump, rename version guard, clients can't write structure, outsiders/cross-trip refused, `route_assert_valid` detects a split, completed trip frozen, 36+-stop mixed-ops run stays valid |
+| Domain tests (`src/domain/groups.test.ts`) | ✅ collapsed-edge mapping (boundary legs keep real ids, internal legs hidden, nothing lost), route continuity, layout of containers/cards/child offsets, move/insert/join rules mirror the DB |
+| **Hosted live API run, 3 accounts, 16 checks** | ✅ all passed: A creates "Delhi" with its first stop; B sees 6 stops in order; B sets an internal leg to Walking, A sees it; rename version guard (stale editor 0 rows); C (non-member) reads no groups/layout and cannot create/ungroup/move/rename; members can't insert groups or write `stops.group_id` directly; insert between two group stops joins the group; middle-stop removal refused; **two parallel structural edits on one revision → one wins, the other `route_conflict`, route valid**; move group past a stop; group position saved, visible to B, revision unchanged; ungroup keeps every stop, leg and mode. _(First run reported 1 FAIL that was my script expecting HTTP 200 where the void RPC returns 204; re-checked manually and re-ran clean.)_ |
+| **Browser, two sessions (A `localhost`, B `[::1]`), demo "Manali Diaries"** | ✅ expanded Delhi container with 6 stops and car/metro/walk/metro/car internal connections, train in and car out; collapsed card with derived "15 Dec – 16 Dec" and boundary connections on the card; group details panel; rename + notes saved and **appeared live for B**; **B collapsed/expanded independently of A** (state is per browser, survives reload); B changed Tea Break→Checkout to Bus, **A saw it live**; "+" in group header added "India Gate" as last stop (cab details kept on the chosen half); "Add location group" created "Old Manali" with "Cafe 1947" between two stops; Solang Valley "Add to Old Manali"; move group earlier (order verified); "+" inside the group shows "goes inside Old Manali"; drag of the group header moved the container and its children, persisted after reload and showed for B; Auto Arrange reset it; Ungroup with confirmation (stops kept); Timeline shows Delhi/Old Manali as expandable headings with internal connections; selected connection animates its vehicle, toggle stops it; 7 arrowheads present |
+| All 8 transport styles | ✅ seen on one trip: train, car/cab, metro, walking, bus, bike, flight (arched), unspecified ("Choose mode") — `docs/screenshots/phase4-*-transport-styles.jpg` |
+| 33 stops / 5 groups (desktop) | ✅ expanded 41 nodes / 32 connections; Collapse all → 16 nodes / 12 connections (correct); toggle ≈ 0.4–0.7 s in the **dev** build |
+| Mobile 375×812 | ✅ no horizontal overflow; toolbar now one scrollable 44 px row (was 5 rows — fixed); canvas 560 px tall; zoom % hidden on small screens |
+| Not verified | ⚠️ `prefers-reduced-motion` default (code path only); real touch/pinch on a device; screen reader; other browsers; production-build performance; the group card's own Expand/⋯ buttons are small at low zoom (tapping the card opens the panel, which has a 44 px Expand button) |
+
 ## 8. Known bugs / limitations / mocks
 
-- **Mocks: none.** Phase 3 known issues:
+- **Mocks: none.** Phase 4 known issues:
+  - Moving a stop or group re-points the existing connections, so a connection's mode stays with its position, not with the pair of places (Phase 3 semantics; e.g. after moving "Old Manali" earlier, Bike ended up on Solang Valley → Hadimba Temple). Users re-pick the mode.
+  - On-canvas buttons *inside* nodes (⋯, card Expand) are not counter-scaled like the connection buttons; at low zoom they are small. The whole card is tappable and opens the panel with full-size actions.
+  - Collapse state is per browser; a new device starts with every group expanded.
+  - Hosted test data from Phase 4 runs is still in the shared project (cleanup SQL §6).
+- Phase 3 known issues:
   - xyflow only draws connections after it has measured the nodes, which needs a *visible* page; in a hidden/background tab connections can be missing until it is shown again (seen only in test tabs; resolves on focus).
   - Below ~70 % zoom the "+"/mode buttons are counter-scaled (max 2×); at the 20 % minimum zoom they are ≈ 18 px — use the Fit/Jump controls.
   - Drag positions are saved per gesture; if two people drag the *same* card simultaneously, last write wins (visual only, by design).
   - Realtime reconnect after a network drop is still unverified (refetch on focus works).
   - Repeated inserts at the same spot lengthen `order_key`s; no rebalance is implemented (measured: longest key 4 chars after 34 sequential inserts; a 43-stop mixed-ops DB test stays valid).
   - Several stops cannot be dragged as a group, and drag is mouse/touch only (keyboard users use the panel's earlier/later buttons).
-  - Estimated costs, group nodes, day partitions and check-in/out are not built (Phases 4–5).
+  - Estimated costs and day partitions are not built (Phase 5+).
 - The Expenses, Members-participation and Analysis views remain honest placeholders where later phases apply.
 - Invites never expire; there is no per-invite revocation; no `join_trip` attempt throttling.
 - `useWorkspaceData` swallows background-refresh errors by design (keeps showing the last good data); a persistent outage is only surfaced on the next explicit load.
@@ -232,15 +298,15 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 4
+## 9. Readiness for Phase 5
 
-Ready. Stops carry `node_type`, `subtype`, `section`, `order_key`, per-row `version` and soft delete; legs form one DB-enforced path; layout is separate. Phase 4 (location groups) should add a `groups` table and `stops.group_id` in one migration, enforce contiguity inside the existing structural RPCs (under the same revision lock, validated by an extended `route_assert_valid`), and extend `computeLayout` for collapsed groups. `RouteProvider`, `canvasActions`, the Details panel and `InsertStopDialog` are reusable.
+Ready. The Details panel already shows stops, connections and groups (with parent group and chapter); stop and leg times are stored as UTC instants with trip-timezone input/output (`zonedTime.ts`); `groupTimeRange` derives ranges; check-in/check-out exist as separate accommodation stops (no automatic expenses). Phase 5 (timing, day partitions) can bucket stops/legs by `dayKeyInZone` without schema changes to groups; the node footer's `data-slot="indicators"` is reserved for participants/spend/status indicators.
 
 ## 10. Recommended next steps
 
-1. Owner: test Phases 2–3 in the browser; OK the push of Phase 3; run `supabase/tests/verify_security.sql` on the hosted project; run the cleanup SQL (§6) before the demo.
-2. Smoke-test create-trip, canvas and two-user sync on the live URL (and clipboard copy there); let the friend test.
-3. Phase 4 (groups, node categories polish) — or Phase 7a (finance core, pure TS) in parallel.
+1. Owner: OK the push of the Phase 4 commit (0004 is already applied, so the live site is safe); smoke-test groups on https://trip-split-olive.vercel.app/ after Vercel redeploys.
+2. Owner: run the cleanup SQL (§6) before the demo/submission.
+3. Phase 5 (details panel timing, day partitions) — only when the owner starts it.
 
 ## 11. Time log
 
@@ -253,3 +319,5 @@ Ready. Stops carry `node_type`, `subtype`, `section`, `order_key`, per-row `vers
 | 2026-12-07 ~20:50 | Hosted verification of Phase 1 done; Phase 1 pushed |
 | 2026-12-07 ~21:05 | Phase 2 implemented, hosted-verified; committed locally (later pushed) |
 | 2026-12-07 ~22:15 | Phase 3 implemented, hosted-verified (migration 0003, 43 live checks, two-session browser run); committed locally |
+| 2026-12-07 ~22:50 | Phase 3 pushed; Vercel deployment live |
+| 2026-12-07 ~23:45 | Phase 4 implemented, hosted-verified (migration 0004 + verify_security by owner, 16 live checks, two-session browser run); committed locally |

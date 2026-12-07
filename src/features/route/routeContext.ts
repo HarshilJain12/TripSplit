@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
-import type { Leg, RouteModel, RouteSection, RouteSnapshot, Stop } from '@/domain/route'
-import type { InsertStopInput, LegChanges, StopChanges } from '@/services/route'
+import type { Leg, LocationGroup, RouteModel, RouteSection, RouteSnapshot, Stop } from '@/domain/route'
+import type { GroupChanges, InsertStopInput, LegChanges, StopChanges } from '@/services/route'
 
 /** Every mutation resolves to this: the UI shows `error` inline, never throws. */
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
@@ -25,6 +25,15 @@ export type RouteContextValue = {
   updateLeg: (leg: Leg, changes: LegChanges) => Promise<Result>
   savePositions: (positions: { stop_id: string; dx: number; dy: number }[]) => Promise<Result>
   autoArrange: () => Promise<Result>
+
+  // Location groups (Phase 4)
+  createGroup: (input: { name: string; firstStopId: string; lastStopId?: string | null; notes?: string | null }) => Promise<Result<string>>
+  setStopGroup: (stopId: string, groupId: string | null) => Promise<Result>
+  ungroup: (groupId: string) => Promise<Result>
+  moveGroup: (groupId: string, direction: 'earlier' | 'later') => Promise<Result>
+  setGroupSection: (groupId: string, section: RouteSection) => Promise<Result>
+  updateGroup: (group: LocationGroup, changes: GroupChanges) => Promise<Result>
+  saveGroupPosition: (groupId: string, dx: number, dy: number) => Promise<Result>
 }
 
 export const RouteContext = createContext<RouteContextValue | null>(null)

@@ -116,6 +116,40 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
 
 **Tests:** `tests/db/route.test.ts` (33 tests) and checks 31–47 of `supabase/tests/verify_security.sql`.
 
+## Migration 0004 (Phase 4): location groups
+
+A **location group** (e.g. "Delhi") is an organisational container over a contiguous run of real stops. It is not a stop: it has no legs, no expenses and no order key of its own.
+
+**Tables / columns** (RLS enabled; members `SELECT`; no client `INSERT`/`DELETE`):
+
+| Object | Purpose | Key points |
+|---|---|---|
+| `location_groups` | the group | `trip_id`, `name` (trimmed, 1–80), `notes` (≤ 2000), `version` (bump trigger), `deleted_at`; unique `(trip_id, id)` as the composite-FK target. Clients may `UPDATE` only `name, notes` (column grant + `can_edit_route` policy); the UI adds `.eq('version', n)`. |
+| `stops.group_id` | membership | nullable; composite FK `(trip_id, group_id) → location_groups(trip_id, id)` so a stop can only join a group of its own trip. Not client-writable. |
+| `group_layout` | visual position of the container / card | `dx, dy` offset from the group's auto slot. Never read for order. Changing it does not bump the revision. |
+
+**Invariants** — `route_assert_groups(trip)`, called at the end of `route_assert_valid` (so every structural RPC rolls back on a violation):
+no live stop in a deleted/unknown group; no live group without live stops (`route_group_cleanup` soft-deletes emptied groups first); all stops of a group share one `section` (`group_mixed_sections`); a group's stops are consecutive in `order_key` order (`group_not_contiguous`).
+
+**RPCs** (`SECURITY DEFINER`, `search_path = ''`, membership + trip status first; structural ones take `p_expected_revision` under the `trip_routes` lock):
+
+* `insert_stop(…, p_group_id default null, p_new_group_name default null)` — the 8-argument version was dropped and recreated with two defaulted arguments (old calls still work). Between two stops of the same group the new stop joins that group automatically; `p_group_id` joins an adjacent group; `p_new_group_name` makes the stop the first stop of a new group. Groups never nest (`group_nesting`); bad ids `invalid_group`; bad names `invalid_group_name`. Returns `{stop_id, revision, group_id}`.
+* `create_group(trip, rev, name, first_stop, last_stop default null, notes default null)` — groups a contiguous range of ungrouped stops of one chapter (`already_grouped`).
+* `set_stop_group(trip, rev, stop, group | null)` — add an adjacent stop / remove a first-or-last stop; resets that stop's layout offset; removes the group if it becomes empty.
+* `ungroup(trip, rev, group)` — soft-deletes the group only; stops, legs and notes stay; offsets of its stops reset.
+* `move_group(trip, rev, group, direction)` and `move_stop` share `route_move_block`: an ungrouped stop or a whole group swaps with the whole neighbouring item (stop or group); a grouped stop reorders only inside its group (`move_leaves_group`). Only the moved block is re-keyed; the three boundary legs are re-pointed (never recreated). Anchors stay put.
+* `set_group_section(trip, rev, group, section)` — whole group to a compatible chapter (blocked for groups holding an anchor).
+* `set_group_position(trip, group, dx, dy)` — visual only, no revision bump. `reset_layout` also zeroes `group_layout`.
+* `get_route` adds `groups` and `group_layout` to the snapshot.
+
+**Error codes added:** `group_not_contiguous`, `group_mixed_sections`, `move_leaves_group`, `group_nesting`, `already_grouped`, `invalid_group_name`, `invalid_group`, `group_not_found` (mapped in `src/features/trips/messages.ts`; `group_not_found` counts as a conflict).
+
+**Realtime:** `location_groups` and `group_layout` are added to the publication (same `trip_id` filter).
+
+**Legacy:** the `stop_type` value `location_group` predates the groups table; it is kept as the "Place" category of the three anchors and hidden from new-stop pickers.
+
+**Tests:** `tests/db/groups.test.ts` (20 tests) and checks 48–60 of `supabase/tests/verify_security.sql`.
+
 ## Migration strategy
 
 * Forward-only, numbered files: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration; add a new one.
@@ -124,7 +158,7 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
   `ALL SECURITY CHECKS PASSED`. It rolls back everything it creates.
 * The same migrations and the same verification script run locally in `npm test` against an in-process Postgres
   (PGlite) with the Supabase roles/`auth.uid()` emulated (`tests/db/`).
-* Phase 2 (0002) did **not** add skeleton stops: the canvas sections are derived in the UI from the trip row. The route schema (`stops`/`legs`/`stop_layout`/`trip_routes`) arrived with migration 0003 (Phase 3).
+* Phase 2 (0002) did **not** add skeleton stops: the canvas sections are derived in the UI from the trip row. The route schema (`stops`/`legs`/`stop_layout`/`trip_routes`) arrived with migration 0003 (Phase 3); location groups with 0004 (Phase 4).
 
 ## Known limitations (documented, accepted for now)
 

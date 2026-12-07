@@ -26,6 +26,10 @@
   --color-terracotta: #b96f50;     /* secondary accent (decorative) */
   --color-terracotta-deep: #9a5538;/* secondary accent as readable text */
   --color-mustard: #d4ad68;        /* highlight (decorative) */
+  /* Phase 4 category accents (stop cards, connectors). Decorative unless "-deep". */
+  --color-slate: #6c8291;          /* transit (decorative) */
+  --color-slate-deep: #44596a;     /* transit as readable text (~6:1 on paper) */
+  --color-mustard-deep: #7d5f1e;   /* accommodation as readable text (~5.3:1 on paper) */
 
   /* --- Text ------------------------------------------------------------- */
   --color-ink: #303c3a;            /* charcoal */

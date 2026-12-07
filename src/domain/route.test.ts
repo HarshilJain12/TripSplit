@@ -32,6 +32,7 @@ function stop(name: string, key: string, section: RouteSection, extra: Partial<S
     notes: null,
     status: 'planned',
     version: 1,
+    group_id: null,
     ...extra,
   }
 }
@@ -140,31 +141,31 @@ describe('canvas layout', () => {
   const m = buildRouteModel({ stops: all, legs })
 
   it('places stops left to right in itinerary order with uniform spacing', () => {
-    const { slots } = computeLayout(m.stops)
+    const { slots } = computeLayout(m.items)
     const xs = m.stops.map((s) => slots.get(s.id)!.x)
     for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBe(NODE_W + GAP_X)
   })
 
   it('region widths follow their content and never overlap', () => {
-    const { regions } = computeLayout(m.stops)
+    const { regions } = computeLayout(m.items)
     expect(regions.map((r) => r.count)).toEqual([2, 2, 1])
     expect(regions[0]!.width).toBe(REGION_PAD_X * 2 + 2 * NODE_W + GAP_X)
     expect(regions[2]!.width).toBe(REGION_PAD_X * 2 + NODE_W)
     for (let i = 1; i < regions.length; i++) {
       expect(regions[i]!.x).toBe(regions[i - 1]!.x + regions[i - 1]!.width + REGION_GAP)
     }
-    const more = computeLayout([...m.stops, stop('X', 'r', 'exploration')])
+    const more = computeLayout(buildRouteModel({ stops: [...m.stops, stop('X', 'r', 'exploration')], legs: [] }).items)
     expect(more.regions[1]!.width).toBeGreaterThan(regions[1]!.width)
   })
 
   it('activities sit on a lower row than the main line', () => {
-    const { slots } = computeLayout(m.stops)
+    const { slots } = computeLayout(m.items)
     expect(slots.get(solang.id)!.y).toBeGreaterThan(slots.get(manali.id)!.y)
   })
 
   it('saved offsets move the drawn position but never the slot, and never change order', () => {
-    const base = computeLayout(m.stops)
-    const dragged = computeLayout(m.stops, [{ stop_id: delhi.id, dx: 900, dy: -30 }])
+    const base = computeLayout(m.items)
+    const dragged = computeLayout(m.items, [{ stop_id: delhi.id, dx: 900, dy: -30 }])
     expect(dragged.slots.get(delhi.id)).toEqual(base.slots.get(delhi.id))
     expect(dragged.positions.get(delhi.id)!.x).toBe(base.slots.get(delhi.id)!.x + 900)
     // Delhi is now drawn far right of Solang, yet the logical order is unchanged
@@ -173,8 +174,8 @@ describe('canvas layout', () => {
   })
 
   it('Auto Arrange (all offsets zero) restores the slots exactly', () => {
-    const dragged = computeLayout(m.stops, m.stops.map((s) => ({ stop_id: s.id, dx: 50, dy: 50 })))
-    const reset = computeLayout(m.stops, [])
+    const dragged = computeLayout(m.items, m.stops.map((s) => ({ stop_id: s.id, dx: 50, dy: 50 })))
+    const reset = computeLayout(m.items, [])
     for (const s of m.stops) expect(reset.positions.get(s.id)).toEqual(reset.slots.get(s.id))
     expect(dragged.positions.get(origin.id)).not.toEqual(reset.positions.get(origin.id))
   })
@@ -198,7 +199,7 @@ describe('canvas layout', () => {
       stop(`n${i}`, `k${String(i).padStart(3, '0')}`, i < 20 ? 'departure' : i < 45 ? 'exploration' : 'return'),
     )
     const t0 = performance.now()
-    const { positions } = computeLayout(sortStops(many))
+    const { positions } = computeLayout(buildRouteModel({ stops: many, legs: [] }).items)
     expect(performance.now() - t0).toBeLessThan(50)
     expect(positions.size).toBe(60)
   })

@@ -68,6 +68,17 @@ export function dayKeyInZone(iso: string, timeZone: string): string {
   return `${pad(p.y, 4)}-${pad(p.mo)}-${pad(p.d)}`
 }
 
+/** "Mon 1 Dec" for one day, "1 Dec – 3 Dec" for several, in the trip zone. */
+export function formatZonedDayRange(startIso: string, endIso: string, timeZone: string): string {
+  const day = (iso: string, weekday: boolean) =>
+    new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', ...(weekday ? { weekday: 'short' } : {}) }).format(
+      new Date(iso),
+    )
+  return dayKeyInZone(startIso, timeZone) === dayKeyInZone(endIso, timeZone)
+    ? day(startIso, true)
+    : `${day(startIso, false)} – ${day(endIso, false)}`
+}
+
 /** "Mon 1 Dec, 09:30" in the trip zone. */
 export function formatZoned(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', {

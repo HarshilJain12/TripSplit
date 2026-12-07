@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0003) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0004) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -219,6 +219,80 @@ begin
     'CHECK 47 failed: a member could not change leg modes';
 
   perform public.route_assert_valid(trip); -- raises route_corrupt if the chain is broken
+end;
+$$;
+
+-- ------------------------------------------------- Phase 4: location groups ----
+-- Requires migration 0004. Same pattern: throw-away users, real roles, rolled back.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob   uuid := gen_random_uuid();
+  eve   uuid := gen_random_uuid();
+  trip  uuid;
+  code  text;
+  rev   bigint;
+  origin_id uuid;
+  grp   uuid;
+  res   jsonb;
+begin
+  insert into auth.users (id, email) values
+    (alice, 'verify4-alice@example.invalid'),
+    (bob,   'verify4-bob@example.invalid'),
+    (eve,   'verify4-eve@example.invalid');
+
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  trip := public.create_trip('__verify_groups__', 'Patna', 'Manali', '2026-12-01', '2026-12-05');
+  perform public.ensure_route(trip);
+  reset role;
+  select join_code into code from public.trips where id = trip;
+  perform set_config('request.jwt.claim.sub', bob::text, true);
+  set local role authenticated;
+  perform public.join_trip(code);
+  reset role;
+
+  select revision into rev from public.trip_routes where trip_id = trip;
+  select id into origin_id from public.stops where trip_id = trip and anchor = 'origin';
+
+  assert (select err from pg_temp.run_as(eve,
+      format('select public.insert_stop(%L, %s, ''Station'', ''transit'', null, null, %L, ''first'', null, ''Delhi'')', trip, rev, origin_id))) ilike '%not_trip_member%',
+    'CHECK 48 failed: a non-member could create a location group';
+  assert (select err from pg_temp.run_as(bob,
+      format('select public.insert_stop(%L, %s, ''Station'', ''transit'', null, null, %L, ''first'', null, ''Delhi'')', trip, rev, origin_id))) is null,
+    'CHECK 49 failed: a member could not create a location group with its first stop';
+  select id into grp from public.location_groups where trip_id = trip and deleted_at is null;
+  assert grp is not null
+     and (select count(*) from public.stops where trip_id = trip and group_id = grp and deleted_at is null) = 1,
+    'CHECK 50 failed: the new group does not contain exactly its first stop';
+
+  assert (select affected from pg_temp.run_as(eve, 'select * from public.location_groups')) = 0
+     and (select affected from pg_temp.run_as(eve, 'select * from public.group_layout')) = 0,
+    'CHECK 51 failed: a non-member can read location groups';
+  assert (select affected from pg_temp.run_as(bob, 'select * from public.location_groups')) = 1,
+    'CHECK 52 failed: a member cannot read the location group';
+
+  assert (select err from pg_temp.run_as(bob, format('update public.stops set group_id = null where trip_id = %L', trip))) ilike '%permission denied%',
+    'CHECK 53 failed: a client could change group membership directly';
+  assert (select err from pg_temp.run_as(bob, format('insert into public.location_groups (trip_id, name) values (%L, ''x'')', trip))) ilike '%permission denied%',
+    'CHECK 54 failed: a client could insert a location group directly';
+  assert (select affected from pg_temp.run_as(eve, format('update public.location_groups set name = ''x'' where id = %L', grp))) = 0,
+    'CHECK 55 failed: a non-member could rename a group';
+  assert (select affected from pg_temp.run_as(bob, format('update public.location_groups set name = ''New Delhi'' where id = %L', grp))) = 1,
+    'CHECK 56 failed: a member could not rename a group';
+
+  assert (select err from pg_temp.run_as(alice, format('select public.ungroup(%L, %s, %L)', trip, rev, grp))) ilike '%route_conflict%',
+    'CHECK 57 failed: a stale revision was accepted by ungroup';
+  assert (select err from pg_temp.run_as(eve, format('select public.set_group_position(%L, %L, 10, 10)', trip, grp))) ilike '%not_trip_member%',
+    'CHECK 58 failed: a non-member could move a group on the canvas';
+  assert (select err from pg_temp.run_as(alice,
+      format('select public.ungroup(%L, %s, %L)', trip, (select revision from public.trip_routes where trip_id = trip), grp))) is null,
+    'CHECK 59 failed: a member could not ungroup';
+  assert (select count(*) from public.stops where trip_id = trip and deleted_at is null) = 4
+     and (select count(*) from public.legs where trip_id = trip and deleted_at is null) = 3,
+    'CHECK 60 failed: ungroup changed the stops or legs';
+
+  perform public.route_assert_valid(trip);
 end;
 $$;
 

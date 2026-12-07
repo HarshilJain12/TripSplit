@@ -74,7 +74,7 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => void reload(), 250)
     }
     const channel = supabase.channel(`trip-route:${tripId}`)
-    for (const table of ['stops', 'legs', 'stop_layout', 'trip_routes']) {
+    for (const table of ['stops', 'legs', 'stop_layout', 'trip_routes', 'location_groups', 'group_layout']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `trip_id=eq.${tripId}` }, soon)
     }
     channel.subscribe()
@@ -135,6 +135,13 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       updateLeg: (leg, changes) => run(() => api.updateLeg(leg, changes)),
       savePositions: (positions) => run(() => api.saveStopPositions(tripId, positions)),
       autoArrange: () => run(() => api.resetLayout(tripId)),
+      createGroup: (input) => run((rev) => api.createGroup(tripId, rev, input)),
+      setStopGroup: (stopId, groupId) => run((rev) => api.setStopGroup(tripId, rev, stopId, groupId)),
+      ungroup: (groupId) => run((rev) => api.ungroup(tripId, rev, groupId)),
+      moveGroup: (groupId, direction) => run((rev) => api.moveGroup(tripId, rev, groupId, direction)),
+      setGroupSection: (groupId, section) => run((rev) => api.setGroupSection(tripId, rev, groupId, section)),
+      updateGroup: (group, changes) => run(() => api.updateGroup(group, changes)),
+      saveGroupPosition: (groupId, dx, dy) => run(() => api.saveGroupPosition(tripId, groupId, dx, dy)),
     }),
     [tripId, state, canEdit, pending, retry, run],
   )

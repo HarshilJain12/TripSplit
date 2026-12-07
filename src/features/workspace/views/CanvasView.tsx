@@ -4,12 +4,14 @@ import { DetailsPanel } from '@/features/route/DetailsPanel'
 import { InsertStopDialog, type InsertTarget } from '@/features/route/InsertStopDialog'
 import { useRoute } from '@/features/route/routeContext'
 import { TravelCanvas, type Selection } from '@/features/route/TravelCanvas'
+import { useCollapsedGroups } from '@/features/route/useCollapsedGroups'
 import { Alert } from '@/ui/Alert'
 
 /**
  * The interactive journey canvas. All data comes from the shared route
  * (RouteProvider, mounted by RouteLayout); this component only holds UI state:
- * what is selected, which dialog is open, and a transient notice.
+ * what is selected, which dialog is open, which groups THIS viewer collapsed,
+ * and a transient notice.
  */
 export default function CanvasView() {
   const route = useRoute()
@@ -17,6 +19,7 @@ export default function CanvasView() {
   const [insertTarget, setInsertTarget] = useState<InsertTarget>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ stopId: string; nonce: number } | null>(null)
+  const { collapsed, toggle, setAll } = useCollapsedGroups(route.tripId)
 
   const select = useCallback((s: Selection) => {
     setNotice(null)
@@ -24,14 +27,20 @@ export default function CanvasView() {
   }, [])
   const insertAfter = useCallback((stopId: string) => setInsertTarget({ kind: 'after', stopId }), [])
   const addStop = useCallback(() => setInsertTarget({ kind: 'section' }), [])
+  const addGroup = useCallback(() => setInsertTarget({ kind: 'new-group' }), [])
+  const addToGroup = useCallback((groupId: string) => setInsertTarget({ kind: 'group-end', groupId }), [])
   const closeInsert = useCallback(() => setInsertTarget(null), [])
   const inserted = useCallback((stopId: string) => {
     setSelection({ kind: 'stop', id: stopId })
     setFocus((f) => ({ stopId, nonce: (f?.nonce ?? 0) + 1 }))
   }, [])
+  const setAllGroups = useCallback(
+    (shut: boolean) => setAll([...(route.model?.groupById.keys() ?? [])], shut),
+    [route.model, setAll],
+  )
 
   const hint = route.canEdit
-    ? 'Use + on a connection to insert a stop. Drag a card to tidy the layout — it never changes the itinerary order.'
+    ? 'Use + on a connection to insert a stop. Drag a card or a group’s header to tidy the layout — it never changes the itinerary order.'
     : 'You can view this trip but not change it.'
 
   return (
@@ -61,7 +70,12 @@ export default function CanvasView() {
             onSelect={select}
             onInsertAfter={insertAfter}
             onAddStop={addStop}
+            onAddGroup={addGroup}
+            onAddToGroup={addToGroup}
             onNotice={setNotice}
+            collapsed={collapsed}
+            onToggleGroup={toggle}
+            onSetAllGroups={setAllGroups}
             focus={focus}
           />
         </div>
@@ -73,7 +87,14 @@ export default function CanvasView() {
               'md:static md:z-auto md:max-h-none md:w-[22rem] md:shrink-0 md:rounded-none md:border-l md:border-t-0 md:shadow-none'
             }
           >
-            <DetailsPanel selection={selection} onClose={() => setSelection(null)} />
+            <DetailsPanel
+              selection={selection}
+              onSelect={select}
+              onClose={() => setSelection(null)}
+              collapsed={collapsed}
+              onToggleGroup={toggle}
+              onAddToGroup={addToGroup}
+            />
           </aside>
         )}
       </div>

@@ -98,6 +98,9 @@ Required interactions: pan, zoom, **fit whole journey**, jump to Departure/Explo
 
 `[PROPOSED]` Data rule: the route is a **flat ordered list of physical stops**; a group is a *label on a contiguous range* of that list (`stops.group_id`). Collapsed edges are **derived** (the connection leaving the group's last stop / entering its first). Contiguity is enforced inside the structural RPCs, never trusted from the client.
 
+**Implemented in Phase 4 (2026-12-07)** as proposed, with these recorded refinements (details: `PROGRESS.md` decisions log, `docs/DATABASE.md` "Migration 0004"):
+a group always has ≥ 1 stop (created together with its first stop; removed when emptied); all its stops share one chapter; only a first/last stop can leave it; deleting a group means *Ungroup* (stops stay); collapse/expand state is personal (per browser), not shared; the date range is derived from stop times; the "recorded expenses" summary item waits for Phase 7 (no fake figures). The legacy `location_group` stop category remains only as the anchors' "Place" category.
+
 ---
 
 ## 6. Node categories `[AGREED]`

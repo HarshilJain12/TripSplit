@@ -9,38 +9,65 @@ import {
   useReactFlow,
   useViewport,
   type EdgeTypes,
+  type Node,
   type NodeTypes,
   type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { LayoutGrid, Maximize, Minus, Plus } from 'lucide-react'
+import { ChevronsDownUp, ChevronsUpDown, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus } from 'lucide-react'
 import { boundsOf, computeLayout, NODE_H, NODE_W, offsetFor, type Point } from '@/domain/layout'
-import type { RouteSection } from '@/domain/route'
+import { visibleLegs } from '@/domain/groupView'
+import { groupTimeRange, type RouteSection } from '@/domain/route'
 import { SECTION_LABEL } from '@/domain/transport'
-import { formatZoned } from '@/domain/zonedTime'
+import { formatZoned, formatZonedDayRange } from '@/domain/zonedTime'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { CanvasActionsContext, type CanvasActions } from './canvasActions'
+import { GroupCardNode, GroupContainerNode, type GroupCardFlowNode, type GroupFlowNode } from './GroupNode'
 import { LegEdge, type LegFlowEdge } from './LegEdge'
 import { RegionNode, type RegionFlowNode } from './RegionNode'
 import { useRoute } from './routeContext'
 import { StopNode, type StopFlowNode } from './StopNode'
 
-const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode }
+const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode }
 const edgeTypes: EdgeTypes = { leg: LegEdge }
 
-export type Selection = { kind: 'stop' | 'leg'; id: string } | null
+export type Selection = { kind: 'stop' | 'leg' | 'group'; id: string } | null
+
+type AnyNode = StopFlowNode | RegionFlowNode | GroupFlowNode | GroupCardFlowNode
 
 type Props = {
   selection: Selection
   onSelect: (selection: Selection) => void
   onInsertAfter: (stopId: string) => void
   onAddStop: () => void
+  onAddGroup: () => void
+  onAddToGroup: (groupId: string) => void
   onNotice: (message: string) => void
+  /** Groups this viewer has collapsed (local to this device). */
+  collapsed: ReadonlySet<string>
+  onToggleGroup: (groupId: string, value?: boolean) => void
+  onSetAllGroups: (collapse: boolean) => void
   /** Pan/zoom to this stop once it exists in the layout (e.g. right after adding it). */
   focus: { stopId: string; nonce: number } | null
 }
 
-function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, focus }: Props) {
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+function CanvasBody({
+  selection,
+  onSelect,
+  onInsertAfter,
+  onAddStop,
+  onAddGroup,
+  onAddToGroup,
+  onNotice,
+  collapsed,
+  onToggleGroup,
+  onSetAllGroups,
+  focus,
+}: Props) {
   const route = useRoute()
   const { trip } = useTripWorkspace()
   const rf = useReactFlow()
@@ -48,18 +75,30 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
   const snapshot = route.snapshot!
   const model = route.model!
   const { canEdit, busy } = route
+  const [animate, setAnimate] = useState(() => !prefersReducedMotion())
 
-  const layout = useMemo(() => computeLayout(model.stops, snapshot.layout), [model, snapshot.layout])
+  const layout = useMemo(
+    () => computeLayout(model.items, snapshot.layout, snapshot.group_layout, collapsed),
+    [model, snapshot.layout, snapshot.group_layout, collapsed],
+  )
+  const rangeTexts = useMemo(() => {
+    const out = new Map<string, string | null>()
+    for (const [id, stops] of model.groupStops) {
+      const r = groupTimeRange(stops)
+      out.set(id, r ? formatZonedDayRange(r.start, r.end, trip.timezone) : null)
+    }
+    return out
+  }, [model, trip.timezone])
 
   // While dragging, the node's live position is held here — locally only, no writes.
-  // It is tied to the snapshot it started from, so it vanishes as soon as the saved layout arrives.
-  const [drag, setDrag] = useState<{ snapshot: typeof snapshot; map: Record<string, Point> } | null>(null)
-  const overrides = drag && drag.snapshot === snapshot ? drag.map : null
+  // It is tied to the layout it started from, so it vanishes as soon as the saved layout arrives.
+  const [drag, setDrag] = useState<{ layout: typeof layout; map: Record<string, Point> } | null>(null)
+  const overrides = drag && drag.layout === layout ? drag.map : null
 
   const nodes = useMemo(() => {
-    const regionNodes: RegionFlowNode[] = layout.regions.map((r) => ({
+    const out: AnyNode[] = layout.regions.map((r) => ({
       id: `region-${r.section}`,
-      type: 'region',
+      type: 'region' as const,
       position: { x: r.x, y: r.y },
       width: r.width,
       height: r.height,
@@ -71,142 +110,244 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
       deletable: false,
       zIndex: -1,
     }))
-    const stopNodes: StopFlowNode[] = model.stops.map((stop) => ({
-      id: stop.id,
-      type: 'stop',
-      position: overrides?.[stop.id] ?? layout.positions.get(stop.id)!,
-      width: NODE_W,
-      height: NODE_H,
-      data: {
-        stop,
-        timeText: stop.arrival_at
-          ? formatZoned(stop.arrival_at, trip.timezone)
-          : stop.departure_at
-            ? `Leave ${formatZoned(stop.departure_at, trip.timezone)}`
-            : null,
-      },
-      draggable: canEdit && !busy,
-      selected: selection?.kind === 'stop' && selection.id === stop.id,
-      connectable: false,
-      deletable: false,
-      zIndex: 1,
-      ariaLabel: `${stop.name}. Press Enter for details.`,
-    }))
-    return [...regionNodes, ...stopNodes]
-  }, [layout, model, overrides, selection, canEdit, busy, trip.timezone])
+    const stopNode = (stopId: string, parentId?: string): StopFlowNode => {
+      const stop = model.stopById.get(stopId)!
+      return {
+        id: stop.id,
+        type: 'stop',
+        position: overrides?.[stop.id] ?? layout.positions.get(stop.id)!,
+        width: NODE_W,
+        height: NODE_H,
+        ...(parentId ? { parentId, extent: 'parent' as const } : {}),
+        data: {
+          stop,
+          timeText: stop.arrival_at
+            ? formatZoned(stop.arrival_at, trip.timezone)
+            : stop.departure_at
+              ? `Leave ${formatZoned(stop.departure_at, trip.timezone)}`
+              : null,
+        },
+        draggable: canEdit && !busy,
+        selected: selection?.kind === 'stop' && selection.id === stop.id,
+        connectable: false,
+        deletable: false,
+        zIndex: parentId ? 3 : 2,
+        ariaLabel: `${stop.name}${parentId ? ` (in ${model.groupById.get(parentId)?.name ?? 'a group'})` : ''}.`,
+      }
+    }
+    for (const item of model.items) {
+      if (item.kind === 'stop') {
+        out.push(stopNode(item.stop.id))
+        continue
+      }
+      const box = layout.groups.get(item.group.id)!
+      const common = {
+        id: item.group.id,
+        position: overrides?.[item.group.id] ?? box.position,
+        width: box.width,
+        height: box.height,
+        data: { group: item.group, stopCount: item.stops.length, rangeText: rangeTexts.get(item.group.id) ?? null },
+        draggable: canEdit && !busy,
+        selected: selection?.kind === 'group' && selection.id === item.group.id,
+        connectable: false,
+        deletable: false,
+      }
+      if (box.collapsed) {
+        out.push({ ...common, type: 'groupCard', zIndex: 2, ariaLabel: `${item.group.name}, collapsed location group.` })
+      } else {
+        // Parent before children (React Flow requirement). Only the header drags the group.
+        out.push({ ...common, type: 'groupBox', zIndex: 0, dragHandle: '.group-drag-handle', ariaLabel: `${item.group.name}, location group.` })
+        for (const stop of item.stops) out.push(stopNode(stop.id, item.group.id))
+      }
+    }
+    return out
+  }, [layout, model, overrides, selection, canEdit, busy, trip.timezone, rangeTexts])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
-      model.stops.flatMap((stop) => {
-        const leg = model.legAfter.get(stop.id)
-        const to = leg && model.stopById.get(leg.to_stop_id)
-        if (!leg || !to) return []
-        return [
-          {
-            id: leg.id,
-            type: 'leg' as const,
-            source: stop.id,
-            target: to.id,
-            data: { leg, fromName: stop.name, toName: to.name },
-            selected: selection?.kind === 'leg' && selection.id === leg.id,
-            focusable: true,
-            deletable: false,
-            zIndex: 0,
-          },
-        ]
-      }),
-    [model, selection],
+      visibleLegs(model, collapsed).map((v) => ({
+        id: v.leg.id,
+        type: 'leg' as const,
+        source: v.source,
+        target: v.target,
+        // The details panel and "+" always act on the REAL stops this leg joins.
+        data: { leg: v.leg, fromName: v.from.name, toName: v.to.name },
+        selected: selection?.kind === 'leg' && selection.id === v.leg.id,
+        focusable: true,
+        deletable: false,
+        zIndex: 1,
+      })),
+    [model, collapsed, selection],
   )
 
-  const onNodesChange = useCallback<OnNodesChange<StopFlowNode | RegionFlowNode>>(
+  const onNodesChange = useCallback<OnNodesChange<AnyNode>>(
     (changes) => {
       for (const c of changes.getByType('position')) {
         if (c.dragging && c.position) {
           const position = c.position
           setDrag((prev) => ({
-            snapshot,
-            map: { ...(prev && prev.snapshot === snapshot ? prev.map : {}), [c.id]: position },
+            layout,
+            map: { ...(prev && prev.layout === layout ? prev.map : {}), [c.id]: position },
           }))
         }
       }
     },
-    [snapshot],
+    [layout],
   )
 
-  // One write, at the END of the gesture. Position only — never order, time or eligibility.
+  // One write, at the END of the gesture. Position only — never order, time, group or eligibility.
   const onNodeDragStop = useCallback(
-    (_: unknown, node: { id: string; type?: string | undefined; position: Point }) => {
-      if (node.type !== 'stop') return
-      const slot = layout.slots.get(node.id)
-      if (!slot) return
-      const next = offsetFor(slot, node.position)
-      const saved = snapshot.layout.find((l) => l.stop_id === node.id)
-      if (next.dx === (saved?.dx ?? 0) && next.dy === (saved?.dy ?? 0)) {
-        setDrag(null)
-        return
-      }
-      void route.savePositions([{ stop_id: node.id, ...next }]).then((r) => {
+    (_: unknown, node: Node) => {
+      const snapBack = (r: { ok: boolean; error?: string }) => {
         if (!r.ok) {
           setDrag(null) // snap back to what the database has
-          onNotice(r.error)
+          if (r.error) onNotice(r.error)
         }
-      })
+      }
+      if (node.type === 'stop') {
+        const slot = layout.slots.get(node.id)
+        if (!slot) return
+        const next = offsetFor(slot, node.position)
+        const saved = snapshot.layout.find((l) => l.stop_id === node.id)
+        if (next.dx === (saved?.dx ?? 0) && next.dy === (saved?.dy ?? 0)) return setDrag(null)
+        void route.savePositions([{ stop_id: node.id, ...next }]).then(snapBack)
+      } else if (node.type === 'groupBox' || node.type === 'groupCard') {
+        const box = layout.groups.get(node.id)
+        if (!box) return
+        const next = offsetFor(box.slot, node.position)
+        const saved = snapshot.group_layout.find((g) => g.group_id === node.id)
+        if (next.dx === (saved?.dx ?? 0) && next.dy === (saved?.dy ?? 0)) return setDrag(null)
+        void route.saveGroupPosition(node.id, next.dx, next.dy).then(snapBack)
+      }
     },
-    [layout, snapshot.layout, route, onNotice],
+    [layout, snapshot.layout, snapshot.group_layout, route, onNotice],
   )
 
-  // Bring a freshly added stop into view.
+  /** Absolute canvas position of a stop (children are stored relative to their group). */
+  const absolute = useCallback(
+    (stopId: string): Point | null => {
+      const p = layout.positions.get(stopId)
+      if (!p) return null
+      const parent = layout.parentOf.get(stopId)
+      const box = parent ? layout.groups.get(parent) : undefined
+      return box ? { x: box.position.x + p.x, y: box.position.y + p.y } : p
+    },
+    [layout],
+  )
+
+  // Bring a freshly added stop into view (expanding its group on this screen if needed).
   const handledFocus = useRef(0)
   useEffect(() => {
     if (!focus || handledFocus.current === focus.nonce) return
-    const p = layout.positions.get(focus.stopId)
+    const stop = model.stopById.get(focus.stopId)
+    if (!stop) return
+    if (stop.group_id && collapsed.has(stop.group_id)) {
+      onToggleGroup(stop.group_id, false)
+      return // runs again once the expanded layout exists
+    }
+    const p = absolute(focus.stopId)
     if (!p) return
     handledFocus.current = focus.nonce
     void rf.setCenter(p.x + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 })
-  }, [focus, layout, rf])
+  }, [focus, model, collapsed, onToggleGroup, absolute, rf])
 
   const jumpTo = (section: RouteSection) => {
     const r = layout.regions.find((x) => x.section === section)
-    if (r) void rf.fitBounds(boundsOf([r])!, { padding: 0.12, duration: 400 })
+    if (r) void rf.fitBounds(boundsOf([r])!, { padding: '5%', duration: 400 })
   }
+  const jumpToGroup = (groupId: string) => {
+    const box = layout.groups.get(groupId)
+    if (box) void rf.fitBounds(boundsOf([{ ...box.position, width: box.width, height: box.height }])!, { padding: '8%', duration: 400 })
+  }
+
+  const groupIds = useMemo(() => [...model.groupById.keys()], [model])
+  const anyExpanded = groupIds.some((id) => !collapsed.has(id))
 
   const actions = useMemo<CanvasActions>(
     () => ({
       canEdit,
       busy,
+      animate,
       onInsertAfter,
+      onSelectStop: (id) => onSelect({ kind: 'stop', id }),
       onSelectLeg: (id) => onSelect({ kind: 'leg', id }),
+      onSelectGroup: (id) => onSelect({ kind: 'group', id }),
+      onToggleGroup: (id) => onToggleGroup(id),
+      onAddToGroup,
     }),
-    [canEdit, busy, onInsertAfter, onSelect],
+    [canEdit, busy, animate, onInsertAfter, onSelect, onToggleGroup, onAddToGroup],
   )
+
+  const toolBtn = 'inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-forest hover:bg-forest/10 disabled:opacity-60'
 
   return (
     <CanvasActionsContext.Provider value={actions}>
+      {/* Shared arrowhead for every connection (direction of travel). */}
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <defs>
+          <marker id="ts-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M1,1 L9,5 L1,9" fill="none" stroke="#55625f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
+        </defs>
+      </svg>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-paper px-3 py-1.5">
+        {/* One row; scrolls sideways on narrow screens instead of eating the canvas. */}
+        <div className="flex shrink-0 items-center gap-x-2 overflow-x-auto whitespace-nowrap border-b border-line bg-paper px-3 py-1.5 [&>*]:shrink-0">
           {canEdit && (
-            <button
-              type="button"
-              onClick={onAddStop}
-              disabled={busy}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-forest px-3 text-sm font-semibold text-paper hover:bg-forest-deep disabled:opacity-60"
-            >
-              <Plus className="size-4" aria-hidden="true" /> Add stop
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onAddStop}
+                disabled={busy}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-forest px-3 text-sm font-semibold text-paper hover:bg-forest-deep disabled:opacity-60"
+              >
+                <Plus className="size-4" aria-hidden="true" /> Add stop
+              </button>
+              <button
+                type="button"
+                onClick={onAddGroup}
+                disabled={busy}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-terracotta/60 bg-surface px-3 text-sm font-semibold text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-60"
+              >
+                <MapPinned className="size-4" aria-hidden="true" /> Add <span className="hidden sm:inline">location</span> group
+              </button>
+            </>
           )}
-          <nav aria-label="Jump to a chapter" className="flex flex-wrap items-center gap-1">
+          <nav aria-label="Jump to a chapter or place" className="flex items-center gap-1">
             <span className="mr-1 hidden text-xs font-semibold uppercase tracking-wider text-ink-muted sm:inline">Jump to</span>
             {(['departure', 'exploration', 'return'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => jumpTo(s)}
-                className="inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-semibold text-forest hover:bg-forest/10"
-              >
+              <button key={s} type="button" onClick={() => jumpTo(s)} className={toolBtn}>
                 {SECTION_LABEL[s].title}
               </button>
             ))}
+            {groupIds.length > 0 && (
+              <label className="inline-flex min-h-11 items-center">
+                <span className="sr-only">Jump to a location group</span>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) jumpToGroup(e.target.value)
+                  }}
+                  className="min-h-9 rounded-md border border-line-strong bg-surface px-2 text-sm font-semibold text-forest"
+                >
+                  <option value="">Places…</option>
+                  {model.items
+                    .filter((i) => i.kind === 'group')
+                    .map((i) => (
+                      <option key={i.group.id} value={i.group.id}>
+                        {i.group.name} ({i.stops.length})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
           </nav>
+          {groupIds.length > 0 && (
+            <button type="button" onClick={() => onSetAllGroups(anyExpanded)} className={toolBtn} title="Only changes your own view">
+              {anyExpanded ? <ChevronsDownUp className="size-4" aria-hidden="true" /> : <ChevronsUpDown className="size-4" aria-hidden="true" />}
+              {anyExpanded ? 'Collapse all' : 'Expand all'}
+            </button>
+          )}
         </div>
 
         <div className="min-h-0 flex-1">
@@ -219,11 +360,12 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
             onNodeDragStop={onNodeDragStop}
             onNodeClick={(_, node) => {
               if (node.type === 'stop') onSelect({ kind: 'stop', id: node.id })
+              else if (node.type === 'groupCard') onSelect({ kind: 'group', id: node.id })
             }}
             onEdgeClick={(_, edge) => onSelect({ kind: 'leg', id: edge.id })}
             onPaneClick={() => onSelect(null)}
             fitView
-            fitViewOptions={{ padding: 0.12, maxZoom: 1, minZoom: 0.55 }}
+            fitViewOptions={{ padding: '5%', maxZoom: 1, minZoom: 0.55 }}
             minZoom={0.2}
             maxZoom={1.75}
             nodesConnectable={false}
@@ -242,7 +384,9 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
               position="bottom-right"
               style={{ width: 150, height: 90, marginBottom: 60 }}
               className="!hidden lg:!block"
-              nodeColor={(n) => (n.type === 'region' ? 'transparent' : '#3E6255')}
+              nodeColor={(n) =>
+                n.type === 'region' ? 'transparent' : n.type === 'groupBox' ? 'rgba(185,111,80,0.18)' : n.type === 'groupCard' ? '#b96f50' : '#3E6255'
+              }
               nodeStrokeWidth={0}
               maskColor="rgba(247,243,233,0.7)"
               ariaLabel="Overview of the whole journey"
@@ -257,7 +401,7 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
                 >
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
-                <span className="w-12 text-center text-sm font-semibold tabular-nums text-forest" aria-live="polite">
+                <span className="hidden w-12 text-center text-sm font-semibold tabular-nums text-forest sm:inline" aria-live="polite">
                   {Math.round(zoom * 100)}%
                 </span>
                 <button
@@ -270,12 +414,22 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
                 </button>
                 <button
                   type="button"
-                  onClick={() => void rf.fitView({ padding: 0.12, maxZoom: 1, duration: 400 })}
+                  onClick={() => void rf.fitView({ padding: '5%', maxZoom: 1, duration: 400 })}
                   aria-label="Fit the whole journey"
                   title="Fit the whole journey"
                   className="inline-flex size-11 items-center justify-center border-l border-line text-forest hover:bg-forest/10"
                 >
                   <Maximize className="size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnimate((a) => !a)}
+                  aria-pressed={animate}
+                  aria-label={animate ? 'Turn off vehicle motion' : 'Turn on vehicle motion'}
+                  title={animate ? 'Vehicle motion on (selected connection only)' : 'Vehicle motion off'}
+                  className="inline-flex size-11 items-center justify-center border-l border-line text-forest hover:bg-forest/10"
+                >
+                  {animate ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}
                 </button>
               </div>
             </Panel>
@@ -288,11 +442,11 @@ function CanvasBody({ selection, onSelect, onInsertAfter, onAddStop, onNotice, f
                     void route.autoArrange().then((r) => {
                       if (r.ok) {
                         setDrag(null)
-                        void rf.fitView({ padding: 0.12, maxZoom: 1, duration: 400 })
+                        void rf.fitView({ padding: '5%', maxZoom: 1, duration: 400 })
                       } else onNotice(r.error)
                     })
                   }
-                  title="Put every stop back in its automatic place. Your itinerary is not changed."
+                  title="Put every stop and group back in its automatic place. Your itinerary is not changed."
                   aria-label="Auto Arrange"
                   className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-sm font-semibold text-forest shadow-card hover:bg-forest/10 disabled:opacity-60"
                 >
@@ -314,4 +468,3 @@ export function TravelCanvas(props: Props) {
     </ReactFlowProvider>
   )
 }
-

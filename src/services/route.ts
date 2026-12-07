@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase'
 import { failWith, TripServiceError } from '@/features/trips/messages'
 import type {
   Leg,
+  LocationGroup,
   RouteSection,
   RouteSnapshot,
   Stop,
@@ -23,7 +24,13 @@ import type {
 export async function getRoute(tripId: string): Promise<RouteSnapshot> {
   const { data, error } = await supabase.rpc('get_route', { p_trip_id: tripId })
   if (error) failWith(error)
-  return data
+  // Tolerate a database that does not have migration 0004 yet (no groups at all).
+  return {
+    ...data,
+    stops: data.stops.map((s) => ({ ...s, group_id: s.group_id ?? null })),
+    groups: data.groups ?? [],
+    group_layout: data.group_layout ?? [],
+  }
 }
 
 /** Idempotent: creates Origin -> Destination -> Return the first time, no-op afterwards. */
@@ -42,9 +49,18 @@ export type InsertStopInput = {
   afterStopId?: string | null
   /** Which half of a split leg keeps the existing leg's details. */
   keepLegInfoOn?: 'first' | 'second'
+  /** Join the location group of the stop before or after (between two stops of one group this is automatic). */
+  groupId?: string | null
+  /** Make the new stop the first stop of a new location group with this name. */
+  newGroupName?: string | null
 }
 
 export async function insertStop(tripId: string, revision: number, input: InsertStopInput): Promise<string> {
+  // Only send the Phase 4 arguments when used, so a database without 0004 still accepts plain inserts.
+  const group = {
+    ...(input.groupId ? { p_group_id: input.groupId } : {}),
+    ...(input.newGroupName?.trim() ? { p_new_group_name: input.newGroupName.trim() } : {}),
+  }
   const { data, error } = await supabase.rpc('insert_stop', {
     p_trip_id: tripId,
     p_expected_revision: revision,
@@ -54,9 +70,90 @@ export async function insertStop(tripId: string, revision: number, input: Insert
     p_section: input.section ?? null,
     p_after_stop_id: input.afterStopId ?? null,
     p_keep_info_on: input.keepLegInfoOn ?? 'first',
+    ...group,
   })
   if (error) failWith(error)
   return data.stop_id
+}
+
+// --------------------------------------------------------- location groups ---
+
+export async function createGroup(
+  tripId: string,
+  revision: number,
+  input: { name: string; firstStopId: string; lastStopId?: string | null; notes?: string | null },
+): Promise<string> {
+  const { data, error } = await supabase.rpc('create_group', {
+    p_trip_id: tripId,
+    p_expected_revision: revision,
+    p_name: input.name.trim(),
+    p_first_stop_id: input.firstStopId,
+    p_last_stop_id: input.lastStopId ?? null,
+    p_notes: input.notes ?? null,
+  })
+  if (error) failWith(error)
+  return data.group_id
+}
+
+/** Adds a stop to a group (it must sit next to it) or removes it (groupId null; edge stops only). */
+export async function setStopGroup(tripId: string, revision: number, stopId: string, groupId: string | null): Promise<void> {
+  const { error } = await supabase.rpc('set_stop_group', {
+    p_trip_id: tripId,
+    p_expected_revision: revision,
+    p_stop_id: stopId,
+    p_group_id: groupId,
+  })
+  if (error) failWith(error)
+}
+
+/** Removes the group label only: every stop, connection and note stays. */
+export async function ungroup(tripId: string, revision: number, groupId: string): Promise<void> {
+  const { error } = await supabase.rpc('ungroup', { p_trip_id: tripId, p_expected_revision: revision, p_group_id: groupId })
+  if (error) failWith(error)
+}
+
+export async function moveGroup(tripId: string, revision: number, groupId: string, direction: 'earlier' | 'later'): Promise<void> {
+  const { error } = await supabase.rpc('move_group', {
+    p_trip_id: tripId,
+    p_expected_revision: revision,
+    p_group_id: groupId,
+    p_direction: direction,
+  })
+  if (error) failWith(error)
+}
+
+export async function setGroupSection(tripId: string, revision: number, groupId: string, section: RouteSection): Promise<void> {
+  const { error } = await supabase.rpc('set_group_section', {
+    p_trip_id: tripId,
+    p_expected_revision: revision,
+    p_group_id: groupId,
+    p_section: section,
+  })
+  if (error) failWith(error)
+}
+
+export type GroupChanges = { name?: string; notes?: string | null }
+
+export async function updateGroup(group: Pick<LocationGroup, 'id' | 'version'>, changes: GroupChanges): Promise<void> {
+  const { data, error } = await supabase
+    .from('location_groups')
+    .update(changes)
+    .eq('id', group.id)
+    .eq('version', group.version)
+    .select('id')
+  if (error) failWith(error)
+  if (!data || data.length === 0) {
+    throw new TripServiceError(
+      'This location group was changed by someone else while you were editing it. The latest version has been loaded — please redo your change.',
+      true,
+    )
+  }
+}
+
+/** Canvas offset of a group container (visual only). */
+export async function saveGroupPosition(tripId: string, groupId: string, dx: number, dy: number): Promise<void> {
+  const { error } = await supabase.rpc('set_group_position', { p_trip_id: tripId, p_group_id: groupId, p_dx: dx, p_dy: dy })
+  if (error) failWith(error)
 }
 
 export async function deleteStop(tripId: string, revision: number, stopId: string): Promise<void> {

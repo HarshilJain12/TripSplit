@@ -1,10 +1,12 @@
 /**
- * Hand-written types for the Supabase public schema (migrations 0001–0003).
+ * Hand-written types for the Supabase public schema (migrations 0001–0004).
  * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
  * available, replace with `supabase gen types typescript` output.
  */
 import type {
+  GroupOffset,
   LayoutOffset,
+  LocationGroup as LocationGroupRow,
   Leg as LegRow,
   RouteSection,
   RouteSnapshot,
@@ -134,6 +136,14 @@ export type Database = {
         Relationships: []
       }
       stop_layout: { Row: LayoutOffset & { trip_id: string }; Insert: never; Update: never; Relationships: [] }
+      // Phase 4 (migration 0004). Only name/notes are client-updatable; membership is stops.group_id (RPC only).
+      location_groups: {
+        Row: LocationGroupRow
+        Insert: never
+        Update: { name?: string; notes?: string | null }
+        Relationships: []
+      }
+      group_layout: { Row: GroupOffset & { trip_id: string }; Insert: never; Update: never; Relationships: [] }
       trip_routes: { Row: { trip_id: string; revision: number }; Insert: never; Update: never; Relationships: [] }
       trip_members: {
         Row: TripMemberRow
@@ -200,8 +210,41 @@ export type Database = {
           p_section?: RouteSection | null
           p_after_stop_id?: string | null
           p_keep_info_on?: 'first' | 'second'
+          p_group_id?: string | null
+          p_new_group_name?: string | null
         }
-        Returns: { stop_id: string; revision: number }
+        Returns: { stop_id: string; group_id: string | null; revision: number }
+      }
+      create_group: {
+        Args: {
+          p_trip_id: string
+          p_expected_revision: number
+          p_name: string
+          p_first_stop_id: string
+          p_last_stop_id?: string | null
+          p_notes?: string | null
+        }
+        Returns: { group_id: string; revision: number }
+      }
+      set_stop_group: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_stop_id: string; p_group_id: string | null }
+        Returns: { revision: number }
+      }
+      ungroup: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_group_id: string }
+        Returns: { revision: number }
+      }
+      move_group: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_group_id: string; p_direction: 'earlier' | 'later' }
+        Returns: { revision: number }
+      }
+      set_group_section: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_group_id: string; p_section: RouteSection }
+        Returns: { revision: number }
+      }
+      set_group_position: {
+        Args: { p_trip_id: string; p_group_id: string; p_dx: number; p_dy: number }
+        Returns: undefined
       }
       delete_stop: {
         Args: { p_trip_id: string; p_expected_revision: number; p_stop_id: string }

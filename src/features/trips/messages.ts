@@ -29,6 +29,17 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
   if (has('invalid_name')) return 'Give the stop a name (up to 120 characters).'
   if (has('stop_not_found')) return 'That stop was just removed by someone else.'
   if (has('route_not_initialized')) return 'The route isn’t set up yet. Reload the page.'
+  // Location groups (migration 0004)
+  if (has('group_not_contiguous')) {
+    return 'A location group must be one continuous stretch of the route. Only a stop right next to the group can join it, and only its first or last stop can leave it.'
+  }
+  if (has('group_mixed_sections')) return 'All stops of a location group must be in the same chapter. Change the chapter of the whole group instead.'
+  if (has('move_leaves_group')) return 'That stop is at the edge of its group. Remove it from the group first, or move the whole group.'
+  if (has('group_nesting')) return 'Location groups can’t be placed inside other groups.'
+  if (has('already_grouped')) return 'Some of those stops already belong to a location group.'
+  if (has('invalid_group_name')) return 'Give the location group a name (up to 80 characters).'
+  if (has('invalid_group')) return 'A new stop can only join the group right before or after it.'
+  if (has('group_not_found')) return 'That location group was just removed by someone else.'
   if (has('route_corrupt')) return 'That change would have broken the route, so it was cancelled. Nothing was saved.'
   if (has('not_authenticated') || error?.code === '28000') return 'Your session has expired. Please log in again.'
   if (error?.code === '42501' || has('permission denied') || has('row-level security')) {
@@ -53,5 +64,8 @@ export class TripServiceError extends Error {
 
 export function failWith(error: DbError): never {
   const text = `${error.message ?? ''} ${error.details ?? ''}`
-  throw new TripServiceError(tripErrorMessage(error), text.includes('route_conflict') || text.includes('stop_not_found'))
+  throw new TripServiceError(
+    tripErrorMessage(error),
+    text.includes('route_conflict') || text.includes('stop_not_found') || text.includes('group_not_found'),
+  )
 }

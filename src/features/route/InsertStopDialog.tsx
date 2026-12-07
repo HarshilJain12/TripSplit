@@ -1,16 +1,34 @@
 import { useState, type FormEvent } from 'react'
-import { insertSectionOptions, legHasInfo, neighbours, type RouteSection, type StopType } from '@/domain/route'
-import { modeLabel, SECTION_LABEL, STOP_TYPES, SUBTYPES } from '@/domain/transport'
+import {
+  insertGroupChoice,
+  insertSectionOptions,
+  legHasInfo,
+  neighbours,
+  type RouteModel,
+  type RouteSection,
+  type StopType,
+} from '@/domain/route'
+import { modeLabel, PHYSICAL_STOP_TYPES, SECTION_LABEL, SUBTYPES } from '@/domain/transport'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { SelectField } from '@/ui/SelectField'
 import { TextField } from '@/ui/TextField'
 import { useRoute } from './routeContext'
-import { stopNameSchema } from './schemas'
+import { groupNameSchema, stopNameSchema } from './schemas'
 
-/** `after`: the "+" on a connection (A -> B becomes A -> X -> B). `section`: the toolbar's Add stop. */
-export type InsertTarget = { kind: 'after'; stopId: string } | { kind: 'section' } | null
+/**
+ * `after`: the "+" on a connection (A -> B becomes A -> X -> B).
+ * `section`: the toolbar's Add stop (end of a chapter).
+ * `group-end`: "+" in a group's header (after the group's last stop, inside the group).
+ * `new-group`: "Add location group" — a group is born with its first stop, never empty.
+ */
+export type InsertTarget =
+  | { kind: 'after'; stopId: string }
+  | { kind: 'section' }
+  | { kind: 'group-end'; groupId: string }
+  | { kind: 'new-group' }
+  | null
 
 type Props = {
   target: InsertTarget
@@ -18,58 +36,95 @@ type Props = {
   onInserted: (stopId: string) => void
 }
 
+const TITLE = { after: 'Insert a stop', section: 'Add a stop', 'group-end': 'Add a stop to the group', 'new-group': 'Add a location group' } as const
+
 export function InsertStopDialog({ target, onClose, onInserted }: Props) {
   return (
-    <Dialog
-      open={target !== null}
-      onClose={onClose}
-      title={target?.kind === 'after' ? 'Insert a stop' : 'Add a stop'}
-    >
+    <Dialog open={target !== null} onClose={onClose} title={target ? TITLE[target.kind] : ''}>
       {target && <InsertStopForm target={target} onClose={onClose} onInserted={onInserted} />}
     </Dialog>
   )
+}
+
+/** Positions where a new group could start: after any stop that has a next stop and is not inside a group's middle. */
+function groupPositions(model: RouteModel): { afterId: string; label: string }[] {
+  return model.stops.flatMap((s, i) => {
+    const next = model.stops[i + 1]
+    if (!next) return []
+    if (s.group_id && s.group_id === next.group_id) return [] // would land inside another group
+    const a = s.group_id ? model.groupById.get(s.group_id)?.name ?? s.name : s.name
+    const b = next.group_id ? model.groupById.get(next.group_id)?.name ?? next.name : next.name
+    return [{ afterId: s.id, label: `Between ${a} and ${b}` }]
+  })
 }
 
 function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<InsertTarget>; onClose: () => void; onInserted: (id: string) => void }) {
   const route = useRoute()
   const model = route.model!
 
-  const after = target.kind === 'after' ? model.stopById.get(target.stopId) : undefined
-  const next = target.kind === 'after' ? neighbours(model, target.stopId).next : undefined
-  const leg = target.kind === 'after' ? model.legAfter.get(target.stopId) : undefined
+  const positions = target.kind === 'new-group' ? groupPositions(model) : []
+  const groupStops = target.kind === 'group-end' ? model.groupStops.get(target.groupId) : undefined
+  const targetGroup = target.kind === 'group-end' ? model.groupById.get(target.groupId) : undefined
+
+  const [newGroupAfter, setNewGroupAfter] = useState(() => {
+    // Default: just before the return point's group/stop, i.e. the last available slot.
+    return positions[positions.length - 1]?.afterId ?? ''
+  })
+  const afterId =
+    target.kind === 'after'
+      ? target.stopId
+      : target.kind === 'group-end'
+        ? groupStops?.[groupStops.length - 1]?.id
+        : target.kind === 'new-group'
+          ? newGroupAfter || undefined
+          : undefined
+
+  const after = afterId ? model.stopById.get(afterId) : undefined
+  const next = afterId ? neighbours(model, afterId).next : undefined
+  const leg = afterId ? model.legAfter.get(afterId) : undefined
   const sectionOptions: RouteSection[] =
-    target.kind === 'after' ? insertSectionOptions(model, target.stopId) : ['departure', 'exploration', 'return']
+    target.kind === 'section' ? ['departure', 'exploration', 'return'] : afterId ? insertSectionOptions(model, afterId) : []
+  const choice = afterId && target.kind === 'after' ? insertGroupChoice(model, afterId) : { forced: null, optional: [] }
 
   const [name, setName] = useState('')
-  const [type, setType] = useState<StopType>('activity')
+  const [groupName, setGroupName] = useState('')
+  const [type, setType] = useState<StopType>(target.kind === 'new-group' ? 'transit' : 'activity')
   const [subtype, setSubtype] = useState('')
-  const [section, setSection] = useState<RouteSection>(
-    target.kind === 'after' ? (after?.section ?? 'exploration') : 'exploration',
-  )
+  const [section, setSection] = useState<RouteSection>(after?.section ?? 'exploration')
+  const [joinGroup, setJoinGroup] = useState('') // '' = stay standalone (only when not forced)
   const [keepOn, setKeepOn] = useState<'first' | 'second'>('first')
-  const [nameError, setNameError] = useState<string | undefined>()
+  const [errors, setErrors] = useState<{ name?: string; group?: string }>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const hasInfo = !!leg && legHasInfo(leg)
+  // A stop inside a group takes the group's chapter.
+  const lockedSection = target.kind === 'group-end' || !!choice.forced || !!joinGroup
+  const effectiveSection = lockedSection ? (after?.section ?? section) : sectionOptions.includes(section) ? section : (sectionOptions[0] ?? section)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     const parsed = stopNameSchema.safeParse(name)
-    if (!parsed.success) {
-      setNameError(parsed.error.issues[0]?.message)
+    const gParsed = target.kind === 'new-group' ? groupNameSchema.safeParse(groupName) : null
+    if (!parsed.success || (gParsed && !gParsed.success)) {
+      setErrors({
+        name: parsed.success ? undefined : parsed.error.issues[0]?.message,
+        group: gParsed && !gParsed.success ? gParsed.error.issues[0]?.message : undefined,
+      })
       return
     }
-    setNameError(undefined)
+    setErrors({})
     setError(null)
     setSaving(true)
     const result = await route.insertStop({
       name: parsed.data,
       type,
       subtype: subtype || null,
-      section,
-      afterStopId: target.kind === 'after' ? target.stopId : null,
+      section: effectiveSection,
+      afterStopId: target.kind === 'section' ? null : (afterId ?? null),
       keepLegInfoOn: keepOn,
+      groupId: target.kind === 'group-end' ? target.groupId : joinGroup || null,
+      newGroupName: gParsed?.success ? gParsed.data : null,
     })
     setSaving(false)
     if (result.ok) {
@@ -80,10 +135,24 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
     }
   }
 
-  if (target.kind === 'after' && (!after || !next)) {
+  const missing =
+    (target.kind === 'after' && (!after || !next)) ||
+    (target.kind === 'group-end' && (!targetGroup || !after)) ||
+    (target.kind === 'new-group' && positions.length === 0)
+  if (missing) {
     return (
       <div className="flex flex-col gap-4">
-        <Alert variant="error">That connection no longer exists. The route was just updated.</Alert>
+        <Alert variant="error">That place in the route no longer exists. The route was just updated.</Alert>
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+    )
+  }
+  if (target.kind === 'group-end' && !next) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Alert variant="info">This group ends at the trip’s return point, so nothing can follow it. Use + on a connection inside the group instead.</Alert>
         <Button variant="secondary" onClick={onClose}>
           Close
         </Button>
@@ -93,20 +162,44 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {after && next && (
+      {target.kind === 'new-group' && (
+        <>
+          <p className="text-sm text-ink-muted">
+            A location group gathers the stops in one place — say, everything you do in Delhi. It starts with its first stop; add more stops to it afterwards.
+          </p>
+          <TextField
+            label="Group name"
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            error={errors.group}
+            placeholder="e.g. Delhi"
+            maxLength={80}
+            autoComplete="off"
+            data-autofocus
+          />
+          <SelectField label="Where in the route" value={newGroupAfter} onChange={(e) => setNewGroupAfter(e.target.value)}>
+            {positions.map((p) => (
+              <option key={p.afterId} value={p.afterId}>
+                {p.label}
+              </option>
+            ))}
+          </SelectField>
+        </>
+      )}
+      {after && next && target.kind !== 'new-group' && (
         <p className="rounded-md bg-paper-deep px-3 py-2 text-sm text-ink">
           <strong>{after.name}</strong> → <em>new stop</em> → <strong>{next.name}</strong>
         </p>
       )}
       <TextField
-        label="Name"
+        label={target.kind === 'new-group' ? 'First stop in the group' : 'Name'}
         value={name}
         onChange={(e) => setName(e.target.value)}
-        error={nameError}
-        placeholder="e.g. Delhi Railway Station"
+        error={errors.name}
+        placeholder="e.g. New Delhi Railway Station"
         maxLength={120}
         autoComplete="off"
-        data-autofocus
+        {...(target.kind === 'new-group' ? {} : { 'data-autofocus': true })}
       />
       <SelectField
         label="Category"
@@ -115,16 +208,16 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
           setType(e.target.value as StopType)
           setSubtype('')
         }}
-        hint={STOP_TYPES.find((t) => t.type === type)?.hint}
+        hint={PHYSICAL_STOP_TYPES.find((t) => t.type === type)?.hint}
       >
-        {STOP_TYPES.map((t) => (
+        {PHYSICAL_STOP_TYPES.map((t) => (
           <option key={t.type} value={t.type}>
             {t.label}
           </option>
         ))}
       </SelectField>
       {SUBTYPES[type].length > 0 && (
-        <SelectField label="Kind (optional)" value={subtype} onChange={(e) => setSubtype(e.target.value)} hint="Only changes the icon.">
+        <SelectField label="Kind (optional)" value={subtype} onChange={(e) => setSubtype(e.target.value)} hint="Changes the icon and label.">
           <option value="">—</option>
           {SUBTYPES[type].map((s) => (
             <option key={s.value} value={s.value}>
@@ -133,10 +226,33 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
           ))}
         </SelectField>
       )}
-      {sectionOptions.length > 1 ? (
+
+      {/* Location group membership (mirrors insert_stop on the server). */}
+      {choice.forced && (
+        <p className="rounded-md border border-dashed border-terracotta/60 px-3 py-2 text-sm">
+          This stop goes inside <strong>{choice.forced.name}</strong>, because it sits between two of its stops.
+        </p>
+      )}
+      {target.kind === 'group-end' && targetGroup && (
+        <p className="rounded-md border border-dashed border-terracotta/60 px-3 py-2 text-sm">
+          Added as the last stop of <strong>{targetGroup.name}</strong>.
+        </p>
+      )}
+      {!choice.forced && choice.optional.length > 0 && (
+        <SelectField label="Location group" value={joinGroup} onChange={(e) => setJoinGroup(e.target.value)} hint="It sits right next to a group. Groups never nest.">
+          <option value="">Keep it standalone</option>
+          {choice.optional.map((g) => (
+            <option key={g.id} value={g.id}>
+              Add to {g.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+
+      {!lockedSection && sectionOptions.length > 1 ? (
         <SelectField
           label="Chapter"
-          value={section}
+          value={effectiveSection}
           onChange={(e) => setSection(e.target.value as RouteSection)}
           hint={target.kind === 'section' ? 'The stop is added at the end of this chapter.' : 'Chapters must stay in order.'}
         >
@@ -172,7 +288,7 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
           Cancel
         </Button>
         <Button type="submit" loading={saving}>
-          {target.kind === 'after' ? 'Insert stop' : 'Add stop'}
+          {target.kind === 'after' ? 'Insert stop' : target.kind === 'new-group' ? 'Create group' : 'Add stop'}
         </Button>
       </div>
     </form>
