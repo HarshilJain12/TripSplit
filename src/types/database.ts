@@ -1,5 +1,5 @@
 /**
- * Hand-written types for the Supabase public schema (migration 0001).
+ * Hand-written types for the Supabase public schema (migrations 0001–0002).
  * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
  * available, replace with `supabase gen types typescript` output.
  */
@@ -59,6 +59,7 @@ export type PreviewTripRow = {
   trip_status: TripStatus
   active_members: number
   already_member: boolean
+  host_name: string
 }
 
 export type Database = {
@@ -129,6 +130,7 @@ export type Database = {
           p_end_date: string
           p_currency?: string
           p_timezone?: string
+          p_return_label?: string | null
         }
         Returns: string
       }

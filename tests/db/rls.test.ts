@@ -238,12 +238,12 @@ describe('trip creation and tenant isolation', () => {
     await as(ALICE, async () => {
       await expect(
         db.query("select public.create_trip('x','a','b','2026-12-06','2026-12-01')"),
-      ).rejects.toThrow(/trips_dates_ordered/)
+      ).rejects.toThrow(/invalid_dates/)
     })
     await as(ALICE, async () => {
       await expect(
         db.query("select public.create_trip('x','a','b','2026-12-01','2026-12-02','rupee')"),
-      ).rejects.toThrow(/currency_code/)
+      ).rejects.toThrow(/unsupported_currency/)
     })
     await as(ALICE, async () => {
       await expect(
@@ -272,7 +272,7 @@ describe('invitation flow', () => {
       const ok = await db.query<Record<string, unknown>>('select * from public.preview_trip($1)', [code.toLowerCase()])
       expect(ok.rows).toHaveLength(1)
       expect(Object.keys(ok.rows[0]!).sort()).toEqual(
-        ['active_members', 'already_member', 'destination', 'end_date', 'origin', 'start_date', 'trip_id', 'trip_name', 'trip_status'].sort(),
+        ['active_members', 'already_member', 'destination', 'end_date', 'host_name', 'origin', 'start_date', 'trip_id', 'trip_name', 'trip_status'].sort(),
       )
       expect(ok.rows[0]!.already_member).toBe(false)
       const bad = await db.query('select * from public.preview_trip($1)', ['ZZZZZZZZ'])
@@ -553,6 +553,200 @@ describe('trip lifecycle', () => {
     await expect(
       db.query("update public.trips set status = 'completed', closed_at = null where id = $1", [tripId]),
     ).rejects.toThrow(/trips_closed_matches_status/)
+  })
+})
+
+// ---------------------------------------------------------------- Phase 2 ----
+describe('phase 2: trip creation with a return destination', () => {
+  async function create(userId: string, sql: string): Promise<string> {
+    return as(userId, async () => (await db.query<{ id: string }>(`select ${sql} as id`)).rows[0]!.id)
+  }
+
+  it('stores the return destination, planning status and admin membership atomically', async () => {
+    const id = await create(
+      ALICE,
+      `public.create_trip('Manali Diaries','IIT Patna','Manali','2026-12-15','2026-12-22','INR','Asia/Kolkata','IIT Patna Hostel')`,
+    )
+    const t = await db.query<Record<string, unknown>>(
+      'select name, origin_label, destination_label, return_label, currency_code, status, created_by from public.trips where id = $1',
+      [id],
+    )
+    expect(t.rows[0]).toEqual({
+      name: 'Manali Diaries',
+      origin_label: 'IIT Patna',
+      destination_label: 'Manali',
+      return_label: 'IIT Patna Hostel',
+      currency_code: 'INR',
+      status: 'planning',
+      created_by: ALICE,
+    })
+    const m = await db.query('select role from public.trip_members where trip_id = $1', [id])
+    expect(m.rows).toEqual([{ role: 'admin' }])
+  })
+
+  it('blank return destination means "return to the starting location" (NULL)', async () => {
+    const id = await create(ALICE, `public.create_trip('A','Patna','Goa','2026-12-15','2026-12-22','INR','Asia/Kolkata','   ')`)
+    const t = await db.query<{ return_label: string | null }>('select return_label from public.trips where id = $1', [id])
+    expect(t.rows[0]!.return_label).toBeNull()
+  })
+
+  it('five-argument calls from Phase 1 still work and default to INR', async () => {
+    const id = await create(ALICE, `public.create_trip('B','Patna','Goa','2026-12-15','2026-12-22')`)
+    const t = await db.query<{ currency_code: string }>('select currency_code from public.trips where id = $1', [id])
+    expect(t.rows[0]!.currency_code).toBe('INR')
+  })
+
+  it('rejects unsupported currencies, bad dates and unauthenticated callers, creating nothing', async () => {
+    const before = await db.query<{ n: number }>('select count(*)::int as n from public.trips')
+    await as(ALICE, async () => {
+      await expect(db.query("select public.create_trip('x','a','b','2026-12-01','2026-12-02','XYZ')")).rejects.toThrow(/unsupported_currency/)
+    })
+    await as(ALICE, async () => {
+      await expect(db.query("select public.create_trip('x','a','b','2026-12-02','2026-12-01')")).rejects.toThrow(/invalid_dates/)
+    })
+    await as(ALICE, async () => {
+      await expect(db.query("select public.create_trip('x','a','b',null,'2026-12-01')")).rejects.toThrow(/invalid_dates/)
+    })
+    await as(ALICE, async () => {
+      await expect(db.query("select public.create_trip('', 'a','b','2026-12-01','2026-12-02')")).rejects.toThrow(/check constraint/)
+    })
+    await as(null, async () => {
+      await expect(db.query("select public.create_trip('x','a','b','2026-12-01','2026-12-02')")).rejects.toThrow(/permission denied/)
+    }, 'anon')
+    const after = await db.query<{ n: number }>('select count(*)::int as n from public.trips')
+    expect(after.rows[0]!.n).toBe(before.rows[0]!.n)
+  })
+
+  it('a same-day trip is allowed; a currency lower-case is normalised', async () => {
+    const id = await create(ALICE, `public.create_trip('S','a','b','2026-12-01','2026-12-01',' usd ')`)
+    const t = await db.query<{ currency_code: string }>('select currency_code from public.trips where id = $1', [id])
+    expect(t.rows[0]!.currency_code).toBe('USD')
+  })
+
+  it('the currency column cannot be rewritten by a client, and the list is enforced on the table', async () => {
+    const id = await create(ALICE, `public.create_trip('C','a','b','2026-12-01','2026-12-02')`)
+    await as(ALICE, async () => {
+      await expect(db.query("update public.trips set currency_code = 'USD' where id = $1", [id])).rejects.toThrow(/permission denied/)
+    })
+    await expect(db.query("update public.trips set currency_code = 'ZZZ' where id = $1", [id])).rejects.toThrow(/trips_currency_supported/)
+  })
+})
+
+describe('phase 2: admin-only trip settings', () => {
+  let tripId: string
+  let code: string
+
+  beforeAll(async () => {
+    tripId = await createTrip(ALICE, 'Settings Trip')
+    code = await codeOf(tripId)
+    await as(BOB, async () => {
+      await db.query('select public.join_trip($1)', [code])
+    })
+  })
+
+  it('an admin can edit only settings columns, and the version increments', async () => {
+    await as(ALICE, async () => {
+      const r = await db.query<{ version: number; return_label: string }>(
+        `update public.trips
+            set name = 'Renamed', destination_label = 'Jaipur', return_label = 'Patna', end_date = '2026-12-08'
+          where id = $1 returning version, return_label`,
+        [tripId],
+      )
+      expect(r.rows[0]).toEqual({ version: 2, return_label: 'Patna' })
+    })
+  })
+
+  it('an admin cannot set an end date before the start date', async () => {
+    await as(ALICE, async () => {
+      await expect(db.query("update public.trips set end_date = '2026-11-01' where id = $1", [tripId])).rejects.toThrow(
+        /trips_dates_ordered/,
+      )
+    })
+  })
+
+  it('a regular member changes nothing (RLS filters the row) and cannot touch protected columns', async () => {
+    await as(BOB, async () => {
+      const r = await db.query("update public.trips set name = 'Bob was here' where id = $1", [tripId])
+      expect(r.affectedRows).toBe(0)
+    })
+    for (const col of ["join_code = 'AAAAAAAA'", "status = 'completed'", "currency_code = 'USD'", 'created_by = created_by', "join_enabled = false"]) {
+      await as(BOB, async () => {
+        await expect(db.query(`update public.trips set ${col} where id = $1`, [tripId])).rejects.toThrow(/permission denied/)
+      })
+    }
+    const r = await db.query<{ name: string }>('select name from public.trips where id = $1', [tripId])
+    expect(r.rows[0]!.name).toBe('Renamed')
+  })
+
+  it('a member cannot promote themselves by any client path', async () => {
+    await as(BOB, async () => {
+      await expect(
+        db.query("update public.trip_members set role = 'admin' where trip_id = $1 and user_id = $2", [tripId, BOB]),
+      ).rejects.toThrow(/permission denied/)
+    })
+    await as(BOB, async () => {
+      await expect(
+        db.query('select public.set_member_role((select id from public.trip_members where trip_id = $1 and user_id = $2), $3)', [tripId, BOB, 'admin']),
+      ).rejects.toThrow(/not_trip_admin/)
+    })
+  })
+
+  it('an unrelated user cannot read or edit it', async () => {
+    await as(EVE, async () => {
+      expect((await db.query('select id from public.trips where id = $1', [tripId])).rows).toHaveLength(0)
+      expect((await db.query("update public.trips set name = 'x' where id = $1", [tripId])).affectedRows).toBe(0)
+    })
+  })
+
+  it('members list shows names and roles to co-members only', async () => {
+    await as(BOB, async () => {
+      const r = await db.query<{ user_id: string; role: string; display_name: string }>(
+        `select m.user_id, m.role, p.display_name
+           from public.trip_members m join public.profiles p on p.id = m.user_id
+          where m.trip_id = $1 order by m.joined_at, m.id`,
+        [tripId],
+      )
+      expect(r.rows.map((x) => [x.user_id, x.role])).toEqual([
+        [ALICE, 'admin'],
+        [BOB, 'member'],
+      ])
+      expect(r.rows[0]!.display_name).toBe('Alice Admin')
+    })
+    await as(EVE, async () => {
+      expect((await db.query('select id from public.trip_members where trip_id = $1', [tripId])).rows).toHaveLength(0)
+    })
+  })
+
+  it('preview shows the host name and flags existing members; join stays idempotent', async () => {
+    await as(BOB, async () => {
+      const r = await db.query<{ host_name: string; already_member: boolean; active_members: number }>(
+        'select host_name, already_member, active_members from public.preview_trip($1)',
+        [code],
+      )
+      expect(r.rows[0]).toEqual({ host_name: 'Alice Admin', already_member: true, active_members: 2 })
+      await db.query('select public.join_trip($1)', [code])
+      await db.query('select public.join_trip($1)', [code])
+    })
+    const n = await db.query<{ n: number }>('select count(*)::int as n from public.trip_members where trip_id = $1 and user_id = $2', [tripId, BOB])
+    expect(n.rows[0]!.n).toBe(1)
+  })
+
+  it('an invite never grants admin, and a completed trip refuses new members', async () => {
+    await as(ALICE, async () => {
+      await db.query("select public.set_trip_status($1, 'ongoing')", [tripId])
+      await db.query("select public.set_trip_status($1, 'completed')", [tripId])
+    })
+    await as(CARA, async () => {
+      await expect(db.query('select public.join_trip($1)', [code])).rejects.toThrow(/trip_completed/)
+    })
+    const c = await db.query('select 1 from public.trip_members where trip_id = $1 and user_id = $2', [tripId, CARA])
+    expect(c.rows).toHaveLength(0)
+    const roles = await db.query<{ role: string }>('select role from public.trip_members where trip_id = $1 and user_id = $2', [tripId, BOB])
+    expect(roles.rows[0]!.role).toBe('member')
+    // A completed trip is frozen even for its admin.
+    await as(ALICE, async () => {
+      expect((await db.query("update public.trips set name = 'late edit' where id = $1", [tripId])).affectedRows).toBe(0)
+    })
   })
 })
 

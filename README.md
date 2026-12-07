@@ -3,8 +3,9 @@
 A shared journal for group trips: plan multi-stop routes together, track shared expenses, and settle up with the fewest payments.
 Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *TripSplit*).
 
-> **Status: Phase 1 of 12 — foundation.** Sign-up/login, protected routes, database schema and security are in place.
-> Trip creation, the canvas, expenses and settlement are built in later phases. See [PROGRESS.md](PROGRESS.md) for exactly what works today.
+> **Status: Phase 2 of 12 — trips, invitations and the workspace shell.** Sign-up/login, creating and joining trips (invite link or code),
+> a members list, admin-only trip settings and the five-view workspace shell (Canvas skeleton, Timeline, Expenses, Members, Analysis) work today.
+> The interactive canvas, expenses and settlement are built in later phases. See [PROGRESS.md](PROGRESS.md) for exactly what works today.
 
 Documentation: [PROJECT_PLAN.md](PROJECT_PLAN.md) (spec) · [AGENTS.md](AGENTS.md) (engineering rules) · [PROGRESS.md](PROGRESS.md) (state) · [docs/DATABASE.md](docs/DATABASE.md) (schema + security)
 
@@ -25,7 +26,7 @@ npm install
 
 1. Create a project at <https://supabase.com> (region **Mumbai / ap-south-1** recommended).
    Under *Data access*: keep **Enable Data API** on, **Grant API access to new tables automatically** off, **Enable RLS on new tables automatically** on.
-2. **SQL Editor → New query**: paste the contents of `supabase/migrations/0001_foundation.sql` and run it.
+2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, then `0002_trip_creation_and_invites.sql`. (The editor warns about "destructive operations" for 0002 because it replaces two functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
 5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development (add your Vercel URL later).

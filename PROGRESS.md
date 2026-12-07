@@ -1,31 +1,35 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-07 (evening IST) by Claude Code (end of Phase 1, hosted verification done)._
+_Last updated: 2026-12-07 ~21:05 IST by Claude Code (end of Phase 2)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 1 (foundation, database, auth) is implemented, locally verified AND verified against the real hosted Supabase project** (migration applied, `verify_security.sql` passed, 35/35 live API checks, browser auth walkthrough on `localhost`). See §7.
-- Local git repo on `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (private; must be made public before submission). Phase 0 docs are pushed (`917bf3c`). Phase 1 work is committed locally; push pending owner OK.
-- Nothing is deployed yet (no Vercel project). Only `localhost` is configured as the Auth Site URL.
+- **Phase 2 (trip creation, invitations, workspace shell) is implemented and verified** locally (typecheck, lint, 87 tests, build) **and on the real hosted Supabase project** (migration 0002 applied; 43-check live API run with three accounts; two-session browser walkthrough). See §7 for exactly what was and was not verified.
+- Phase 1 (foundation, DB, auth) remains verified on the hosted project (35/35 live checks earlier today).
+- Git: local `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (**private**; must be made public before submission). Phase 1 commits are pushed (`ffc21cb`). **Phase 2 is committed locally only — push needs the owner's OK.**
+- **Nothing is deployed** (no Vercel project yet). Only `http://localhost:5173` is configured as the Supabase Auth Site URL.
+- "Phase 1.5" is mentioned in the Phase 2 brief but does not exist in the plan; it was read as "Phase 1 + its hosted verification", which is complete.
 
 ### What works (verified)
-- App scaffolding: `npm run typecheck`, `lint`, `build`, `test` all pass (see §7).
-- With no Supabase env the app shows an honest "Connect the database" page (verified in browser).
-- Route guards verified in a real browser: `/trips` and `/trip/:id` redirect to `/login?next=…` when signed out; 404 page; `?next=` open-redirect guard (unit-tested).
-- Login/signup forms: validation messages, focus on first invalid field, loading state, network-failure message — verified against an unreachable backend. No fake success path exists.
-- Database migration, RLS, column privileges and the RPC surface — verified with 40+ tests on a real Postgres engine (PGlite) issuing requests as `anon`/`authenticated` roles.
-- Responsive: landing, login, signup at 375 px — no horizontal overflow, inputs/buttons ≥ 44 px.
+- **My Trips** (`/trips`): personalised heading, Create trip / Join trip buttons, empty state, status-grouped postcard cards (name, route incl. return if different, dates, active-member count, Admin/Member role, status, Open trip). Real data only.
+- **Create trip** (`/trips/new`): name, start, destination, dates, currency (default INR), "Return to the starting location" or a custom return destination. Client validation (zod) + server validation; entered data is preserved on error; double-submit guarded (verified with a double click → exactly one trip); creator becomes Admin atomically; lands in the new workspace.
+- **Workspace** (`/trip/:tripId/...`): one shared shell; Canvas (default), Timeline, Expenses, Members, Analysis are child routes, plus `/settings`. Compact header (name, route, dates, status, member count, Invite, admin-only Settings gear, account/log out, back to My trips). Tabs under the header on desktop; fixed bottom tab bar on phones.
+- **Canvas skeleton**: dotted paper grid, three chapter cards (Departure / Exploration / Return) derived **only** from the trip row (`origin_label`, `destination_label`, `return_label ?? origin_label`). No stops are created; nothing is editable; the page says what comes next.
+- **Invitations**: Invite dialog (link, join code, Copy buttons, "doesn't expire" note). Admins can turn joining off/on and replace the code (revocation). `/join/:code` shows a minimal preview (host, name, route, dates, member count, status) and an explicit **Join this trip** button; handles invalid/replaced/disabled codes, already-member, completed trip, network errors, repeat clicks. Signed-out visitors go to `/login?next=/join/CODE` (or sign-up) and resume after authenticating. "Join trip" on My Trips accepts a bare code (any case, with/without hyphen) or a pasted invite link.
+- **Members view**: avatar initials, name, Admin/Member, "Joined the workspace" date, participation text ("Travelling from …", default = join time per PROJECT_PLAN §13), real active count. No participation editing (Phase 6).
+- **Settings**: admins edit name, origin, destination, return, dates (only changed columns are sent, with a version check against lost updates). Members and completed trips see a read-only view. Currency is displayed but **not editable** (see decisions).
+- **Live updates**: a per-trip Realtime channel (`trips` row + `trip_members` rows for that trip only) plus refetch on tab focus. Verified between two sessions (member count, trip rename and settings edits appeared in the other session with no reload).
 
-### Verified on the hosted project (2026-12-07)
-- Migration `0001_foundation.sql` applied; `verify_security.sql` → `ALL SECURITY CHECKS PASSED`.
-- Live API script (35 checks, real GoTrue + PostgREST, two accounts): sign-up returns a session, wrong password rejected, profile trigger, anon lockout, trip creation, tenant isolation, no privilege elevation via UPDATE/INSERT/RPC, join + minimal preview, promote/demote, last-admin protection, refresh token.
-- Browser UI on `localhost:5173` against the real backend: sign-up → `/trips` with profile greeting; session survives full reload; log out clears session; signed-out `/trips` → `/login?next=%2Ftrips`; wrong password → "Incorrect email or password."; correct login returns to `/trips`.
-
-### What is NOT verified
-- Email-confirmation flow (the project has "Confirm email" OFF; the confirm-branch UI is unit-tested only).
-- Two browser sessions side by side in the UI (covered at API level by the live script).
-- Any deployed (Vercel) URL; Google OAuth; screen-reader / full keyboard walkthrough.
+### What is NOT verified / not done
+- **Clipboard success path**: the in-app browser pane blocks clipboard writes, so only the "text is selected — press Ctrl+C" fallback was seen. Copy-to-clipboard in a normal Chrome/Edge tab is **untested**.
+- Only one browser engine (the app's built-in Chromium) was used; no Firefox/Safari run.
+- Realtime **reconnect** behaviour (network drop → resubscribe → refetch) was not tested; only live delivery and tab-focus refetch.
+- Hosted `supabase/tests/verify_security.sql` was **not re-run after migration 0002** (the same script passes in PGlite; the live API run covers the 0002 surface). Re-run it in the SQL editor if you want the extra assurance.
+- Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
+- Not deployed to Vercel; the Auth Site URL / redirect list doesn't include a deployed origin yet.
+- Invitation **expiry** does not exist (codes are static; replace/disable is the revocation). `join_trip` still has no attempt throttling.
+- Estimated-vs-actual money, expenses, balances, settlement, route data, drag/drop: all later phases by design.
 
 ## 2. Phase checklist
 
@@ -34,8 +38,8 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 0 Context & architecture | ✅ done |
 | 1 Scaffold, DB foundation, auth, first deploy | ✅ code + hosted Supabase verified; 🟡 **Vercel deploy still pending** |
 | 7a Finance core (pure TS + tests) — *proposed early/parallel* | ⏳ not started |
-| 2 Trip creation, join, workspace shell | ⏳ |
-| 3a Route data layer + Timeline + structural RPCs + realtime | ⏳ |
+| 2 Trip creation, join, workspace shell | ✅ done (hosted-verified; push + deploy pending) |
+| 3a Route data layer + Timeline + structural RPCs + realtime | ⏳ next |
 | 3b Canvas shell | ⏳ |
 | 4 Groups, node types, transport connectors | ⏳ |
 | 5 Details panel, timing, day partitions | ⏳ |
@@ -53,27 +57,48 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 |---|---|---|
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
-| GitHub remote + login | ✅ pushed once; creds stored | Make repo **public** before submission |
-| Supabase project | ✅ created (Mumbai); migration 0001 applied; `verify_security.sql` passed; "Confirm email" OFF; `.env.local` written (git-ignored) | — |
-| Auth Site URL / redirect | 🟡 Site URL = `http://localhost:5173` | Add the Vercel URL (Site URL + redirect list) once deployed |
-| Anonymous sign-ins (for future "Explore demo") | ❌ optional | Enable later (Auth → Sign In / Providers) |
+| GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
+| Supabase project | ✅ migrations **0001 and 0002 applied**; `verify_security.sql` passed after 0001; "Confirm email" OFF; `.env.local` written (git-ignored) | Optionally re-run `verify_security.sql` after 0002 |
+| Auth Site URL / redirect | 🟡 `http://localhost:5173` | Add the Vercel URL (Site URL + redirect list) once deployed |
+| Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ❌ | Import repo, preset Vite, add the two `VITE_SUPABASE_*` env vars |
-| Google OAuth | not attempted | Optional; skipped to avoid delaying email auth |
+| Anonymous sign-ins / Google OAuth | not attempted | Optional, later |
 
 Never share or commit the Supabase **service-role / secret** key or the DB password.
 
-## 4. Implemented in Phase 1
+## 4. Implemented in Phase 2
 
-**Stack versions installed** (runtime): react 19.3, react-dom 19.3, react-router 8.5, @supabase/supabase-js 2.120, zod 4.6, lucide-react 1.88, @fontsource-variable/inter + fraunces 5.3.
-**Dev:** vite 8.4, @vitejs/plugin-react 6.3, typescript 6 (note: `baseUrl` is deprecated → paths use `./src/*` without it), tailwindcss v4 + @tailwindcss/vite, vitest 5.1, eslint 9 + typescript-eslint, @electric-sql/pglite (tests only), @types/*. Not yet installed on purpose: @xyflow/react, recharts, @tanstack/react-query, date-fns, fractional-indexing, fast-check.
+**New dependencies: none.** (All UI is built on the existing React/Tailwind/Lucide/zod/react-router stack; the native `<dialog>` is used for modals.)
 
-**Files created** (all new): `package.json`, `tsconfig*.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `index.html`, `public/favicon.svg`, `vercel.json`, `.env.example`; `src/` (`main.tsx`, `App.tsx`, `index.css`, `styles/tokens.css`, `vite-env.d.ts`, `lib/{env,supabase,format}.ts`, `types/database.ts`, `hooks/useAsyncData.ts`, `services/{profiles,trips}.ts`, `features/auth/*`, `layouts/{AppLayout,AuthLayout}.tsx`, `pages/*`, `ui/*`); `supabase/migrations/0001_foundation.sql`; `supabase/tests/verify_security.sql`; `tests/db/{rls.test.ts,supabase-shim.sql}`; `docs/DATABASE.md`. **Modified:** `README.md` (replaced stub), `PROGRESS.md`, `AGENTS.md`, `PROJECT_PLAN.md`, `.gitignore` unchanged.
+**Migration** `supabase/migrations/0002_trip_creation_and_invites.sql` (forward-only; details in `docs/DATABASE.md`):
+- `is_supported_currency()` + `trips_currency_supported` check (18 currencies).
+- `create_trip(...)` replaced by an 8-argument version with `p_return_label` (last, defaulted; old call shapes still work); explicit `invalid_dates` / `unsupported_currency`; trip + admin membership in one transaction.
+- `preview_trip(code)` now also returns `host_name`.
 
-**Database (migration 0001):** enums `trip_role/trip_status/member_status`; tables `profiles`, `trips`, `trip_members`; triggers (updated_at, trips.version bump, membership identity guard, profile auto-creation + backfill); helper fns `is_trip_member/is_trip_admin/shares_trip_with`; RPCs `create_trip`, `preview_trip`, `join_trip`, `rotate_join_code`, `set_join_enabled`, `set_member_role`, `set_member_participation`, `set_trip_status`; RLS + column-level grants + explicit REVOKEs; realtime publication for `trips`/`trip_members`. Details: `docs/DATABASE.md`.
+**New / changed files**
+- Database: `supabase/migrations/0002_…sql` (new); `tests/db/rls.test.ts` (updated 3 assertions, **+14 tests**); `docs/DATABASE.md`.
+- Data layer: `src/services/trips.ts` (rewritten: `listMyTrips`, `getTripWorkspace`, `createTrip`, `previewTrip`, `joinTrip`, `rotateJoinCode`, `setJoinEnabled`, `updateTripSettings`); `src/types/database.ts` (`p_return_label`, `host_name`).
+- Trip logic (pure, tested): `src/features/trips/{schemas,invite,display,currencies,messages}.ts`, `trips.test.ts` (+20 tests).
+- Trip UI: `src/features/trips/{TripDetailsFields,TripCard,JoinCodeDialog}.tsx`; pages `src/pages/{TripsPage,CreateTripPage,JoinTripPage}.tsx` (`TripWorkspacePage.tsx` deleted).
+- Workspace: `src/features/workspace/{TripWorkspaceLayout,WorkspaceHeader,InviteDialog}.tsx`, `workspaceContext.ts`, `useWorkspaceData.ts`, `views/{Canvas,Timeline,Expenses,Members,Analysis,Settings}View.tsx`, `views/ViewFrame.tsx`.
+- Shared UI: `src/ui/{Dialog,CopyField,SelectField}.tsx`; `src/features/auth/AccountControls.tsx` (extracted from the site header); `src/layouts/AppLayout.tsx` (uses it; brand link now ≥44 px); `src/lib/format.ts` (+`formatInstantDate`, `inclusiveDayCount`, `initialsOf`); `src/App.tsx` (routes).
+- Docs: `README.md`, `PROJECT_PLAN.md` (Phase 2 deviation note), `docs/DATABASE.md`, this file.
 
-**Auth:** email+password sign-up/login, logout, persisted session (supabase-js storage + `AuthProvider`), `ProtectedRoute`/`GuestOnlyRoute`, `?next=` redirect with open-redirect guard, loading states, mapped error messages, email-confirmation branch ("Check your inbox", never pretends to be signed in), already-registered detection.
+**Routing**
+```
+/                      landing (AppLayout)
+/login /signup         guests only (honour ?next=)
+/trips                 ProtectedRoute + AppLayout
+/trips/new
+/join/:code            invite landing (signed-out → /login?next=/join/CODE and back)
+/trip/:tripId          ProtectedRoute + TripWorkspaceLayout (own compact shell, no site footer)
+   index               Canvas (default)
+   timeline | expenses | members | analysis | settings
+   *                   falls back to Canvas
+```
+Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not found" state and no data.
 
-**Routes:** `/` landing · `/login` · `/signup` · `/trips` (real query + honest empty state) · `/trip/:id` (real RLS-gated fetch; "not found or not a member" state; workspace placeholder) · `*` 404.
+**Invitation flow**: admin/member opens Invite → link `<window.location.origin>/join/CODE` + code. Visitor opens link → (login/sign-up if needed, then back) → `preview_trip` → explicit confirm → `join_trip` (role fixed to `member`, `joined_at = participates_from = now()`, idempotent) → `/trip/:id`. Admin controls: turn joining off/on, replace the code (old link/code stop working immediately).
 
 ## 5. Decisions log
 
@@ -85,69 +110,82 @@ Never share or commit the Supabase **service-role / secret** key or the DB passw
 | 2026-12-07 | Eligibility reference time = expense `occurred_at` (G2). | **Needs owner confirmation** |
 | 2026-12-07 | "Explore demo" via anonymous auth + `clone_demo_trip()` (G17). | **Needs owner confirmation** |
 | 2026-12-07 | Roadmap deviations (finance core early; 3a/3b split; realtime in 3a; deploy in Phase 1; incremental demo seed). | **Needs owner confirmation** |
-| 2026-12-07 | **Phase 1:** foundation RPCs (`create_trip`, join/preview, role/participation/status admin RPCs) were implemented in SQL now (no UI) so the security model is testable; Phase 2 only builds UI on top and extends `create_trip` with skeleton stops. | Decided |
-| 2026-12-07 | **Phase 1:** trips/members are write-protected from clients (no INSERT/DELETE grants, no UPDATE on role/status/code/currency). Completed trips are frozen at the DB level. | Decided |
-| 2026-12-07 | **Phase 1:** the app has no fake backend. Missing env → "Connect the database" page. | Decided |
-| 2026-12-07 | **Phase 1:** env var names `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. | Decided |
-| 2026-12-07 | **Phase 1:** `src/services/` = Supabase data access; `src/domain/` (pure money logic) is created in Phase 7a rather than as an empty placeholder. | Decided |
+| 2026-12-07 | Phase 1: foundation RPCs implemented in SQL up front; trips/members write-protected from clients; completed trips frozen at DB level. | Decided |
+| 2026-12-07 | Phase 1: no fake backend; missing env → "Connect the database" page. Env names `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. | Decided |
+| 2026-12-07 | **Phase 2:** `create_trip` creates **no stops**; the three canvas sections are derived from the trip row, to avoid a temporary route model conflicting with Phase 3a (owner's brief). Supersedes the earlier "extend `create_trip` with skeleton stops" note. | Decided (owner) |
+| 2026-12-07 | **Phase 2:** return destination is `trips.return_label`, `NULL` = "return to the starting location" (follows origin edits). | Decided |
+| 2026-12-07 | **Phase 2:** supported currencies enforced in the database (18 codes); the client list mirrors it. | Decided |
+| 2026-12-07 | **Phase 2:** base currency is **not client-editable** at all (no column grant). A later RPC will allow changing it only while no expense exists, so recorded money can never be reinterpreted. (The brief said "may be editable"; this is the safe subset.) | Decided |
+| 2026-12-07 | **Phase 2:** invitations = the existing static join code. No expiry and no per-invite revocation; revocation = replace/disable the code (admin). The UI says so rather than showing a fake expiry. | Decided |
+| 2026-12-07 | **Phase 2:** members may *see* the join code and invite; only admins rotate/disable (PROJECT_PLAN §12). | Confirmed |
+| 2026-12-07 | **Phase 2:** settings edits are plain column `UPDATE`s with `.eq('version', …)` rather than an RPC (AGENTS.md §3); a stale version matches no row and the UI says to reload. | Decided |
+| 2026-12-07 | **Phase 2:** new member's physical participation defaults to their join time (PROJECT_PLAN §13); the Members view labels "joined the workspace" and "participation" separately and says editing comes later. | Decided |
+| 2026-12-07 | **Phase 2:** targeted Realtime only (that trip's `trips` row + `trip_members`), with refetch on tab focus; no global subscriptions. | Decided |
+| 2026-12-07 | **Phase 2:** workspace uses its own shell (no site footer); view navigation is one `<nav>` — tab row on desktop, bottom tab bar on phones. | Decided |
+| 2026-12-07 | **Phase 2:** no new npm dependencies; native `<dialog>` for modals. | Decided |
 
-## 6. Walkthrough to finish Phase 1 verification (needs the Supabase credentials)
+## 6. Verification walkthrough and test-data cleanup
 
-**Done 2026-12-07** (steps 1, 2, 5 in the browser; steps 3–4 at API level by the live script, which checked the profile rows via the API rather than the dashboard). Re-run after any auth change.
+**Done 2026-12-07 on the hosted project** — see §7. To re-run the live API script: it lives outside the repo (session scratchpad), so it is not reproducible from the repo; the equivalent DB behaviour is covered by `tests/db/rls.test.ts`.
 
 ### Cleaning up test data on the hosted project
-Verification runs leave throwaway accounts and `__live_test__` trips. Deleting users directly fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order:
+Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order:
 ```sql
-delete from public.trip_members where trip_id in (select id from public.trips where name like '\_\_live\_test\_\_%');
-delete from public.trips where name like '\_\_live\_test\_\_%';
+delete from public.trip_members
+ where user_id in (select id from auth.users where email like 'tripsplit-livetest-%@example.com')
+    or trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.trips
+ where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Do this before the demo/submission so the public project is clean.
+(`profiles` rows cascade from `auth.users`.) Do this before the demo/submission so the public project is clean. This SQL has not been executed.
 
-## 7. Test results (actual, 2026-12-07 ~20:09 IST, this machine)
+## 7. Test results (actual, 2026-12-07 evening, this machine)
 
 | Check | Result |
 |---|---|
-| `npm install` | ✅ succeeded (0 vulnerabilities reported) |
-| `npx tsc -b` (strict, `noUncheckedIndexedAccess`) | ✅ exit 0 |
+| `npx tsc -b` (strict) | ✅ exit 0 |
 | `npx eslint .` | ✅ exit 0 |
-| `npx vitest run` | ✅ 3 files, **54 tests passed** (40 DB/RLS + hosted-script run + 13 unit) |
-| `npm run build` | ✅ succeeded (JS 224 kB + lazy `App` chunk 363 kB; CSS 22 kB) |
-| Dev server renders | ✅ both modes (no env → setup page; fake env → login, landing, signup) |
-| Route guard redirect (signed out) | ✅ browser |
-| Form validation / error / loading states | ✅ browser (network error path); server-side error mapping unit-tested |
-| 375 px layout: landing, signup, login, 404 | ✅ no horizontal overflow, targets ≥ 44 px |
-| DB: profile auto-creation, tenant isolation, no privilege elevation (3 paths), join-code flow, last-admin protection, frozen completed trips, history protection | ✅ PGlite, requests issued as `authenticated`/`anon` roles |
-| Hosted: `verify_security.sql` on the real project | ✅ `ALL SECURITY CHECKS PASSED` |
-| Hosted: live API script (35 checks, two accounts) | ✅ 35/35 |
-| Hosted: browser register → /trips greeting, reload persistence, logout, protected redirect, wrong password, re-login | ✅ all passed (localhost:5173, desktop viewport) |
-| Google OAuth | not implemented (optional) |
-| Accessibility (keyboard/labels/contrast) | partially checked: labels, `aria-invalid`/`aria-describedby`, focus-on-error, 44 px targets, token contrast computed; **no screen-reader or full keyboard walkthrough done** |
-
-Caveat: the PGlite tests emulate Supabase's roles and `auth.uid()`; the hosted `verify_security.sql` + live API script cover the real platform behaviour. The live script is not in the repo (it lived in a scratchpad); the hosted checks were run once, by hand.
+| `npx vitest run` | ✅ 4 files, **87 tests passed** (55 DB/RLS incl. the hosted-script run + 32 unit) |
+| `npm run build` | ✅ (JS 224 kB + lazy `App` chunk 408 kB; CSS 31 kB) |
+| New DB tests (PGlite, roles emulated) | ✅ return label stored/NULL, atomic create (no orphans on failure), invalid dates/currency/blank name, 5-arg compat, currency column locked, admin settings edit + version bump, member cannot edit / touch protected columns / self-promote, stranger sees nothing, preview host name + already_member, join idempotent, invite never grants admin, completed trip refuses joiners and edits |
+| **Hosted live API run — 43 checks, 3 accounts, real GoTrue + PostgREST** | ✅ **all passed** (create with return label; atomic admin membership; invalid dates/currency/blank name rejected with no orphan trip; preview limited fields + host name; join via lower-case code; repeat joins idempotent; embedded member names visible to co-members; stranger sees no trip/members/other profiles and cannot edit or toggle joining; member cannot edit settings or write `join_code`/`status`/`currency_code`/`join_enabled`; admin partial update bumps `version`; stale version matches no row; end-before-start rejected; currency not client-writable; return label clearable; member cannot self-promote via UPDATE or RPC; member cannot rotate; disable → preview empty + join rejected; rotate → old code dead, new code joins as member). _Note: my first two runs of this script reported 7 FAILs that were bugs in the PowerShell helper (single-row results lost `.Count`), visible in the failing checks' own output; I fixed the helper and the third run was clean. Each run created 3 accounts/1–2 trips (cleanup SQL above)._ |
+| Browser, desktop-width session on `localhost:5173` (user A) + second session on `[::1]:5173` (user B) | ✅ empty-state dashboard; create-form required-field, end-before-start and missing-return validation with focus on first error and values kept; create → workspace (one trip despite a deliberate double click); invite dialog; Esc closes dialog; signed-out invite link → login → sign-up → **resumes the invite** → preview → Join (double-clicked: one membership); B sees both members with correct roles; B's settings read-only; A's open tab showed "2 members" and later a rename (made via API) **with no reload**; admin edit of destination + return in the UI saved and appeared live in B; malformed code and unknown code messages; already-member visit shows "already part of this trip"; logout → login resumes the invite link; trips persist after logout/login; unknown trip id → "Trip not found" |
+| Responsive: 375×812 and 1280×800 emulation | ✅ no horizontal overflow on `/trips`, `/trips/new`, `/join/…`, and all six workspace routes at 375 px; header = 2 short rows + bottom tab bar; all interactive targets ≥ 44 px after fixing two (brand link, header member-count link); desktop shows tab row + large canvas |
+| Console | ✅ no application errors on a fresh load. Two `ERR_CONNECTION_CLOSED` resource errors appeared on the second tab exactly between Vite hot-reload updates (dev-server artefact); a 400 on the first tab is the deliberate wrong-password test from earlier. |
+| Phase 1 regression (auth, route guards, DB security) | ✅ existing 40+ DB tests unchanged except three assertions that reflect the new error codes / preview shape; login/logout/redirects re-exercised in the browser |
+| Clipboard copy success | ⚠️ **not verified** (blocked in the embedded browser; fallback message verified) |
+| Realtime reconnect / hosted `verify_security.sql` re-run after 0002 / non-Chromium browsers / screen reader | ⚠️ **not verified** |
 
 ## 8. Known bugs / limitations / mocks
 
-- No known functional bugs in implemented code.
-- Mocks: **none** in the product code. (Test fixtures only in `tests/`.)
-- Landing page copy describes the product vision; the features it mentions (canvas, expenses, settlement) are **not built yet**. The signed-in dashboard says so honestly.
-- `src/types/database.ts` is hand-written (regenerate with the Supabase CLI later).
-- `join_trip` has no attempt throttling (documented in `docs/DATABASE.md`).
-- Build emits one lazy chunk > 300 kB (supabase + router); fine for now, revisit in Phase 9.
-- Vite 8 / react-router 8 / TypeScript 6 are very new; if a dependency problem appears, pin to the previous major.
+- No known functional bugs in implemented code. **Mocks: none.**
+- The Canvas, Timeline, Expenses and Analysis views are honest placeholders (they say what is missing and show no fabricated data).
+- Invites never expire; there is no per-invite revocation; no `join_trip` attempt throttling.
+- `useWorkspaceData` swallows background-refresh errors by design (keeps showing the last good data); a persistent outage is only surfaced on the next explicit load.
+- Two `<dialog>`s can exist on the Members route (layout + view each mount an `InviteDialog`); harmless but slightly redundant.
+- `src/types/database.ts` is hand-written; regenerate with the Supabase CLI later.
+- Build emits one lazy chunk > 300 kB; revisit in Phase 9.
+- Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Recommended next steps
+## 9. Readiness for Phase 3
 
-1. Owner: OK to push the Phase 1 commit; run the cleanup SQL in §6 when convenient.
-2. Create the Vercel project, set env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; redeploy `main` after each phase.
-3. Then **Phase 7a (finance core)** in parallel with **Phase 2 (trip creation + join UI)**.
+Ready. The three decisions Phase 3a depends on are settled: single ordered itinerary (no section-boundary stops), canvas sections derived from the trip row for now, and every future table carries `trip_id`. Phase 3a should add the `stops`/`legs` schema (fractional `order_key`, soft delete, `pos_dx/pos_dy`), structural RPCs, and replace `CanvasView`'s body and `TimelineView`'s placeholder list; the workspace shell, context (`useTripWorkspace`), Realtime channel pattern and `Dialog` component are reusable as-is.
 
-## 10. Time log
+## 10. Recommended next steps
+
+1. Owner: OK the Phase 2 push; run the cleanup SQL (§6) when convenient.
+2. Create the Vercel project, set the two env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; smoke-test `/join/CODE` on the deployed origin (also closes the copy-to-clipboard check in a real browser).
+3. Phase 3a (route data layer + Timeline + realtime) — or Phase 7a (finance core) in parallel.
+
+## 11. Time log
 
 | Time (IST) | Event |
 |---|---|
 | 2026-12-07 09:00 | Official kick-off (per PS) |
-| 2026-12-07 ~19:12 | Phase 0 started (repo empty; no Node/git) |
+| 2026-12-07 ~19:12 | Phase 0 started |
 | 2026-12-07 ~19:30 | Phase 0 docs written; Node, Git installed; repo + remote set; docs pushed |
-| 2026-12-07 ~20:20 | Phase 1 implemented and locally verified; awaiting Supabase credentials for hosted verification |
-| 2026-12-07 (later) | Owner applied migration + verify script, set Confirm email OFF and Site URL; hosted verification completed (35/35 API, browser auth walkthrough) |
+| 2026-12-07 ~20:20 | Phase 1 implemented and locally verified |
+| 2026-12-07 ~20:50 | Hosted verification of Phase 1 done; Phase 1 pushed |
+| 2026-12-07 ~21:05 | Phase 2 implemented, hosted-verified; committed locally |

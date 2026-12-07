@@ -1,4 +1,4 @@
-# Database design (Phase 1 foundation)
+# Database design (Phases 1–2)
 
 Source of truth: [`supabase/migrations/`](../supabase/migrations). Product context: `PROJECT_PLAN.md` §12–§14, §25.1.
 
@@ -73,7 +73,15 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
 
 ### RPC error codes (exception messages)
 
-`not_authenticated`, `not_trip_admin`, `trip_completed`, `invalid_join_code`, `last_admin`, `status_unchanged`, `invalid_status_transition`.
+`not_authenticated`, `not_trip_admin`, `trip_completed`, `invalid_join_code`, `last_admin`, `status_unchanged`, `invalid_status_transition`, `invalid_dates`, `unsupported_currency` (the last two from `create_trip`, added in 0002). Constraint violations surface as `trips_dates_ordered`, `trips_currency_supported`, or a generic check-constraint error; the client maps all of these in `src/features/trips/messages.ts`.
+
+## Migration 0002 (Phase 2): trip creation and invitations
+
+* `is_supported_currency(text)` (immutable) + `trips_currency_supported` check: INR, USD, EUR, GBP, AED, SGD, THB, JPY, AUD, CAD, CHF, NPR, LKR, MYR, IDR, BDT, CNY, KRW. Mirrored in `src/features/trips/currencies.ts`; the database is the authority.
+* `create_trip(p_name, p_origin, p_destination, p_start_date, p_end_date, p_currency='INR', p_timezone='Asia/Kolkata', p_return_label=null)` — the new argument is last and defaulted, so Phase 1 call shapes still work. A blank/NULL return label means "return to the starting location" (stored as `NULL`). Dates and currency are validated with explicit codes before any insert; the trip row and the creator's admin membership are one transaction, so a failure leaves nothing behind.
+* `preview_trip(code)` additionally returns `host_name` (the creator's display name). Still returns no row for an unknown, replaced or disabled code, and never returns the join code, other members, or any other private data.
+* **Invitations** are the existing static join code (rotatable, disable-able by admins). They do not expire and there is no per-invite revocation: replacing or disabling the code is the revocation. The invite URL is `<app origin>/join/<CODE>`, built client-side from `window.location.origin`.
+* **Trip settings** need no RPC: admins `UPDATE` only changed columns (`name`, `origin_label`, `destination_label`, `return_label`, `start_date`, `end_date`) guarded by `.eq('version', loadedVersion)` for lost-update detection; RLS rejects everyone else. **Currency is not client-editable.** A later phase adds a currency RPC that refuses once any expense exists.
 
 ## Migration strategy
 
@@ -83,7 +91,7 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
   `ALL SECURITY CHECKS PASSED`. It rolls back everything it creates.
 * The same migrations and the same verification script run locally in `npm test` against an in-process Postgres
   (PGlite) with the Supabase roles/`auth.uid()` emulated (`tests/db/`).
-* Phase 2 will `create or replace` `create_trip` to also generate the three-section skeleton stops.
+* Phase 2 (0002) did **not** add skeleton stops: the canvas sections are derived in the UI from the trip row. The route schema (`stops`/`legs`) arrives with Phase 3a.
 
 ## Known limitations (documented, accepted for now)
 

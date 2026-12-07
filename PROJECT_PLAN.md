@@ -412,7 +412,7 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 **Phase 0 — Context & architecture** *(this deliverable)* · Done when: three docs exist, risks and open questions listed, owner confirms G2/G17 and toolchain installs.
 
 **Phase 1 — Scaffold, database foundation, auth, first deploy** · Depends: Node + Git installed; Supabase project; GitHub repo; Vercel project.
-*(Status 2026-12-07: code complete and verified locally; hosted-Supabase verification and Vercel deploy pending — see PROGRESS.md. Confirmed architecture decision: the trusted RPC surface for trips/join/roles/participation/status was implemented in SQL in Phase 1 (no UI), and trips/memberships are write-protected from clients; Phase 2 builds UI on top and extends `create_trip` with the skeleton stops.)*
+*(Status 2026-12-07: code complete and verified locally; hosted-Supabase verification and Vercel deploy pending — see PROGRESS.md. Confirmed architecture decision: the trusted RPC surface for trips/join/roles/participation/status was implemented in SQL in Phase 1 (no UI), and trips/memberships are write-protected from clients; Phase 2 builds UI on top. **Update (Phase 2, 2026-12-07):** hosted verification of Phase 1 is done; Phase 2 did NOT add skeleton stops to `create_trip` — see the Phase 2 note below.)*
 - Vite+React+TS, Tailwind, tokens, router, Supabase client, `.env.example`, `vercel.json`.
 - Migration `0001`: `profiles`, `trips`, `trip_members`, RLS helper functions, base policies.
 - Sign up / sign in / sign out, protected routes, session restore, error/loading states.
@@ -424,6 +424,7 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 
 **Phase 2 — Trip creation, join, workspace shell** · Depends: 1.
 - `create_trip` RPC (skeleton stops + admin membership + join code), `preview_trip`/`join_trip` RPCs, `/join/:code`, Members list, workspace shell with five view stubs, standard loading/empty/error components.
+- *Confirmed deviation (owner's Phase 2 brief, 2026-12-07):* `create_trip` creates **no stops**. The three canvas sections (Departure / Exploration / Return) are derived in the UI from `origin_label`, `destination_label` and `return_label` (NULL = return to origin) so no temporary route model can conflict with the Phase 3a schema (`stops` + `legs`, single ordered itinerary). Phase 3a's migration decides whether/how the first stops are seeded. `create_trip` gained an optional `p_return_label`.
 - **Accept:** A creates a trip; B joins by link and by code; both see the same trip after refresh; B is Member; join time recorded; skeleton shows 3 sections.
 
 **Phase 3a — Route data layer + Timeline + structural RPCs + realtime** · Depends: 2.

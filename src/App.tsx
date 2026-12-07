@@ -1,14 +1,22 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/RouteGuards'
+import TripWorkspaceLayout from '@/features/workspace/TripWorkspaceLayout'
+import AnalysisView from '@/features/workspace/views/AnalysisView'
+import CanvasView from '@/features/workspace/views/CanvasView'
+import ExpensesView from '@/features/workspace/views/ExpensesView'
+import MembersView from '@/features/workspace/views/MembersView'
+import SettingsView from '@/features/workspace/views/SettingsView'
+import TimelineView from '@/features/workspace/views/TimelineView'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import CreateTripPage from '@/pages/CreateTripPage'
+import JoinTripPage from '@/pages/JoinTripPage'
 import LandingPage from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignupPage from '@/pages/SignupPage'
 import TripsPage from '@/pages/TripsPage'
-import TripWorkspacePage from '@/pages/TripWorkspacePage'
 
 export default function App() {
   return (
@@ -22,13 +30,29 @@ export default function App() {
             </Route>
           </Route>
 
+          {/* Pages with the site header/footer */}
           <Route element={<AppLayout />}>
             <Route index element={<LandingPage />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/trips" element={<TripsPage />} />
-              <Route path="/trip/:id" element={<TripWorkspacePage />} />
+              <Route path="/trips/new" element={<CreateTripPage />} />
+              {/* Invite links: signed-out visitors are sent to /login?next=/join/CODE and resume here. */}
+              <Route path="/join/:code" element={<JoinTripPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
+          </Route>
+
+          {/* The trip workspace has its own compact shell (no site footer) so the canvas gets the space. */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/trip/:tripId" element={<TripWorkspaceLayout />}>
+              <Route index element={<CanvasView />} />
+              <Route path="timeline" element={<TimelineView />} />
+              <Route path="expenses" element={<ExpensesView />} />
+              <Route path="members" element={<MembersView />} />
+              <Route path="analysis" element={<AnalysisView />} />
+              <Route path="settings" element={<SettingsView />} />
+              <Route path="*" element={<CanvasView />} />
+            </Route>
           </Route>
         </Routes>
       </AuthProvider>

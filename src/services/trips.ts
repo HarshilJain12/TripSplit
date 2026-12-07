@@ -1,24 +1,185 @@
 import { supabase } from '@/lib/supabase'
+import { failWith, TripServiceError } from '@/features/trips/messages'
+import type { MemberStatus, PreviewTripRow, Trip, TripRole, TripStatus } from '@/types/database'
 
-const TRIP_SUMMARY_COLUMNS = 'id, name, origin_label, destination_label, start_date, end_date, status'
+// ---------------------------------------------------------------- listing ----
+
+export type TripListItem = {
+  id: string
+  name: string
+  origin_label: string
+  destination_label: string
+  return_label: string | null
+  start_date: string
+  end_date: string
+  status: TripStatus
+  /** Members who have not left. */
+  memberCount: number
+  myRole: TripRole
+}
+
+const LIST_COLUMNS =
+  'id, name, origin_label, destination_label, return_label, start_date, end_date, status, trip_members(user_id, role, status)'
 
 /** Trips the signed-in user belongs to. Row-Level Security returns nothing else. */
-export async function listMyTrips() {
-  const { data, error } = await supabase
-    .from('trips')
-    .select(TRIP_SUMMARY_COLUMNS)
-    .order('start_date', { ascending: false })
-  if (error) throw error
+export async function listMyTrips(userId: string): Promise<TripListItem[]> {
+  const { data, error } = await supabase.from('trips').select(LIST_COLUMNS).order('start_date', { ascending: true })
+  if (error) failWith(error)
+  return (data ?? []).map((t) => {
+    const members = t.trip_members ?? []
+    const mine = members.find((m) => m.user_id === userId)
+    return {
+      id: t.id,
+      name: t.name,
+      origin_label: t.origin_label,
+      destination_label: t.destination_label,
+      return_label: t.return_label,
+      start_date: t.start_date,
+      end_date: t.end_date,
+      status: t.status,
+      memberCount: members.filter((m) => m.status === 'active').length,
+      myRole: mine?.role ?? 'member',
+    }
+  })
+}
+
+// -------------------------------------------------------------- workspace ----
+
+export type WorkspaceMember = {
+  id: string
+  user_id: string
+  role: TripRole
+  status: MemberStatus
+  joined_at: string
+  participates_from: string
+  participates_until: string | null
+  displayName: string
+}
+
+export type TripWorkspaceData = { trip: Trip; members: WorkspaceMember[] }
+
+/**
+ * One trip plus its members, or null when the trip does not exist OR the user
+ * is not a member (indistinguishable by design — RLS hides it).
+ */
+export async function getTripWorkspace(tripId: string): Promise<TripWorkspaceData | null> {
+  const [tripRes, membersRes] = await Promise.all([
+    supabase.from('trips').select('*').eq('id', tripId).maybeSingle(),
+    supabase
+      .from('trip_members')
+      .select('id, user_id, role, status, joined_at, participates_from, participates_until, profiles(display_name)')
+      .eq('trip_id', tripId),
+  ])
+  if (tripRes.error) failWith(tripRes.error)
+  if (membersRes.error) failWith(membersRes.error)
+  if (!tripRes.data) return null
+
+  const members: WorkspaceMember[] = (membersRes.data ?? [])
+    .map((m) => ({
+      id: m.id,
+      user_id: m.user_id,
+      role: m.role,
+      status: m.status,
+      joined_at: m.joined_at,
+      participates_from: m.participates_from,
+      participates_until: m.participates_until,
+      displayName: m.profiles?.display_name ?? 'Traveller',
+    }))
+    // Stable, documented order: joined_at, then id (same as the equal-split rule).
+    .sort((a, b) => (a.joined_at < b.joined_at ? -1 : a.joined_at > b.joined_at ? 1 : a.id < b.id ? -1 : 1))
+
+  return { trip: tripRes.data, members }
+}
+
+// ----------------------------------------------------------------- create ----
+
+export type NewTrip = {
+  name: string
+  origin: string
+  destination: string
+  startDate: string
+  endDate: string
+  currency: string
+  /** null = return to the starting location */
+  returnLabel: string | null
+}
+
+/** Atomic server-side: trip row + creator's admin membership in one transaction. */
+export async function createTrip(input: NewTrip): Promise<string> {
+  const { data, error } = await supabase.rpc('create_trip', {
+    p_name: input.name,
+    p_origin: input.origin,
+    p_destination: input.destination,
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_currency: input.currency,
+    p_return_label: input.returnLabel,
+  })
+  if (error) failWith(error)
+  if (!data) throw new TripServiceError('Something went wrong. Please try again.')
   return data
 }
 
-/** One trip, or null when it does not exist OR the user is not a member (indistinguishable by design). */
-export async function getTrip(id: string) {
+// ------------------------------------------------------------------- join ----
+
+/** Minimal preview for a join code; null for an unknown, replaced or disabled code. */
+export async function previewTrip(code: string): Promise<PreviewTripRow | null> {
+  const { data, error } = await supabase.rpc('preview_trip', { p_code: code })
+  if (error) failWith(error)
+  return data?.[0] ?? null
+}
+
+/** Idempotent: joining a trip you already belong to just returns its id. */
+export async function joinTrip(code: string): Promise<string> {
+  const { data, error } = await supabase.rpc('join_trip', { p_code: code })
+  if (error) failWith(error)
+  if (!data) throw new TripServiceError('Something went wrong. Please try again.')
+  return data
+}
+
+export async function rotateJoinCode(tripId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('rotate_join_code', { p_trip_id: tripId })
+  if (error) failWith(error)
+  return data
+}
+
+export async function setJoinEnabled(tripId: string, enabled: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_join_enabled', { p_trip_id: tripId, p_enabled: enabled })
+  if (error) failWith(error)
+}
+
+// --------------------------------------------------------------- settings ----
+
+export type TripSettingsChanges = {
+  name?: string
+  origin_label?: string
+  destination_label?: string
+  return_label?: string | null
+  start_date?: string
+  end_date?: string
+}
+
+/**
+ * Update ONLY the changed settings columns, and only if nobody else changed the
+ * trip since it was loaded (`version`). Row-Level Security limits this to admins
+ * of a non-completed trip; if it matches no row we say so instead of guessing.
+ */
+export async function updateTripSettings(
+  tripId: string,
+  expectedVersion: number,
+  changes: TripSettingsChanges,
+): Promise<void> {
+  if (Object.keys(changes).length === 0) return
   const { data, error } = await supabase
     .from('trips')
-    .select(TRIP_SUMMARY_COLUMNS)
-    .eq('id', id)
-    .maybeSingle()
-  if (error) throw error
-  return data
+    .update(changes)
+    .eq('id', tripId)
+    .eq('version', expectedVersion)
+    .select('id')
+  if (error) failWith(error)
+  if (!data || data.length === 0) {
+    throw new TripServiceError(
+      'Your changes weren’t saved. Someone else may have just edited this trip, or you’re not allowed to change its settings. Reload and try again.',
+    )
+  }
 }
