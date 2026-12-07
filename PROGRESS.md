@@ -1,11 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~02:15 IST by Claude Code (end of Phase 6, committed locally, **not pushed**)._
+_Last updated: 2026-12-08 ~02:30 IST by Claude Code (end of Phase 6, pushed and deployed)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 6 (collaboration, member participation, real-time sync) is implemented and verified** locally (typecheck, lint, **249 tests**, build) **and against the hosted Supabase project** (migrations **0006 and 0007 applied by the owner**, `verify_security.sql` passed after 0006 (owner-run); **25/25 live API checks**; two-session browser run; 390 px mobile). See §4d and §7d. **Committed locally, not pushed** (owner approval needed). The hosted DB already has 0006 + 0007, so pushing is safe in the migration-before-code order.
+- **Phase 6 (collaboration, member participation, real-time sync) is implemented and verified** locally (typecheck, lint, **249 tests**, build) **and against the hosted Supabase project** (migrations **0006 and 0007 applied by the owner**, `verify_security.sql` passed after 0006 (owner-run); **25/25 live API checks**; two-session browser run; 390 px mobile). See §4d and §7d. **Pushed (`428f6c8`, owner-approved) and live on Vercel** since 2026-12-08 ~02:25 IST: the deployed entry/app bundles have the same content hashes as the verified local build (`index-ZJ6rUBHQ.js`, `App-D7B7bpyh.js`, which contains the Phase 6 code), and the live Members page of the demo trip loads signed in (summary 4 / 2 / 2 / 0, statuses, admin actions).
 - ⚠️ **Incident (fixed):** applying 0006 added a second `trip_members → profiles` foreign key (`participation_set_by`), which made the client's `profiles(display_name)` embed ambiguous in PostgREST (`PGRST201`), so **no trip could be opened on the live site** from ~01:40 until the owner applied hotfix **0007** at ~02:00 IST (it drops that FK). Confirmed afterwards: the Phase 5 query returns 200 again and the deployed site opens trips. The Phase 6 client now names the relationship (`profiles!user_id`), and a DB test + `verify_security` CHECK 84 guard against a repeat. The PGlite tests could not catch this: they don't go through PostgREST.
 
 ### What works in Phase 6 (verified — see §7d)
@@ -86,7 +86,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
-| 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; committed locally, **not pushed**) |
+| 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; pushed `428f6c8` + deployed 2026-12-08) |
 | 7 Expense engine & estimates | ⏳ |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
 | 9 Responsive & journal styling polish | ⏳ |
@@ -437,7 +437,7 @@ Ready. `src/domain/eligibility.ts` exposes `suggestParticipants` (eligible / exc
 
 ## 10. Recommended next steps
 
-1. Owner: approve the push of the Phase 6 commit (0006 + 0007 are already on the hosted DB, so the order is safe); then smoke-test the live Members page and a stop's "Who's taking part".
+1. Owner: smoke-test the live Members page and a stop's "Who's taking part" with your own trip (Phase 6 is deployed; the agent checked the demo trip's Members page signed in).
 2. Owner (optional): re-run `supabase/tests/verify_security.sql` to see CHECK 84 pass on the hosted project.
 3. Owner: run the cleanup SQL (§6) before the demo/submission.
 4. Phase 7 (expense engine) — only when the owner starts it.
@@ -460,4 +460,5 @@ Ready. `src/domain/eligibility.ts` exposes `suggestParticipants` (eligible / exc
 | 2026-12-08 ~01:20 | Phase 5 pushed (68b614c); Vercel redeployed — live bundle contains the Phase 5 code, landing page and deep links load |
 | 2026-12-08 ~01:40 | Owner applied 0006 + verify_security (passed) → live site could not open trips (PGRST201) |
 | 2026-12-08 ~02:00 | Owner applied hotfix 0007 → live site verified working again |
-| 2026-12-08 ~02:15 | Phase 6 implemented, hosted-verified (25 live checks, two-session browser run, 390 px); committed locally, not pushed |
+| 2026-12-08 ~02:15 | Phase 6 implemented, hosted-verified (25 live checks, two-session browser run, 390 px); committed locally |
+| 2026-12-08 ~02:25 | Phase 6 pushed (428f6c8); Vercel redeployed — bundle hashes match the verified build, live Members page checked signed in |
