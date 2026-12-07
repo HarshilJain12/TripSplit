@@ -5,7 +5,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 
 ## 1. Current state
 
-- **Phase 4 (location groups, stop categories, transport connectors) is implemented and verified** locally (typecheck, lint, **177 tests**, build) **and against the hosted Supabase project** (migration **0004 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 16-check live multi-user API run; two-session browser walkthrough). See §4b and §7b. **Phase 4 is committed locally only — not pushed (needs the owner's OK).** Pushing is safe for the live site because 0004 is already applied.
+- **Phase 4 (location groups, stop categories, transport connectors) is implemented and verified** locally (typecheck, lint, **177 tests**, build) **and against the hosted Supabase project** (migration **0004 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 16-check live multi-user API run; two-session browser walkthrough). See §4b and §7b. **Phase 4 is pushed (`280cc2c`, owner-approved) and live on Vercel** — verified 2026-12-07 ~23:55 IST that the deployed bundles have the same content hashes as the locally verified build (`App-CZS9KGn2.js`, `CanvasView-CfgNVzxY.js`). Not yet clicked through on the live URL itself.
 - **Phase 3** (core interactive travel canvas) is verified (§7a) and pushed (`f124a88`, docs `9bddb11`).
 
 ### What works in Phase 4 (verified — see §7b)
@@ -57,7 +57,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 2 Trip creation, join, workspace shell | ✅ done (hosted-verified, pushed, deployed) |
 | 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; pushed + deployed) |
 | 3b Canvas shell | ✅ done (see above) |
-| 4 Groups, node types, transport connectors | ✅ done (hosted-verified; **committed locally, push pending owner OK**) |
+| 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
 | 5 Details panel, timing, day partitions | ⏳ |
 | 6 Collaboration, roles, participation | ⏳ |
 | 7 Expense engine & estimates | ⏳ |
@@ -304,7 +304,7 @@ Ready. The Details panel already shows stops, connections and groups (with paren
 
 ## 10. Recommended next steps
 
-1. Owner: OK the push of the Phase 4 commit (0004 is already applied, so the live site is safe); smoke-test groups on https://trip-split-olive.vercel.app/ after Vercel redeploys.
+1. Owner: smoke-test groups on https://trip-split-olive.vercel.app/ (Phase 4 is deployed).
 2. Owner: run the cleanup SQL (§6) before the demo/submission.
 3. Phase 5 (details panel timing, day partitions) — only when the owner starts it.
 
