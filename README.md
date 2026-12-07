@@ -3,13 +3,16 @@
 A shared journal for group trips: plan multi-stop routes together, track shared expenses, and settle up with the fewest payments.
 Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *TripSplit*).
 
-> **Status: Phase 4 of 12 — location groups and transport connectors.** Sign-up/login, creating and joining trips (invite link or code),
+> **Status: Phase 5 of 12 — timing, dynamic day partitions and a day-by-day Timeline.** Sign-up/login, creating and joining trips (invite link or code),
 > a members list, admin-only trip settings, and a live, shared itinerary work today: a three-chapter horizontal canvas
 > (Departure / Exploration / Return) where members add stops, insert stops on a connection with "+", choose a travel mode per leg,
 > reorder, delete, drag cards (position only) and Auto Arrange — all synced between members in real time, with a matching Timeline.
 > Stops can be gathered into **location groups** (e.g. everything in Delhi) that expand into a container or collapse into one postcard
 > (collapse is personal to each viewer); stops are Transit / Accommodation / Activity with specific kinds; each travel mode
 > (car, bus, train, flight, bike, walking, metro, undecided) has its own connector style.
+> Stops and journeys take planned dates with optional times ("Time TBD"), tentative flags and a Planned / In progress / Completed / Skipped
+> status; the canvas shows "DAY 02 · 16 DEC" separators derived from the dates, overnight journeys stay one connection, conflicting
+> schedules are flagged (never blocked), and the Timeline reads day by day with the same editing panel.
 > Expenses and settlement are built in later phases. See [PROGRESS.md](PROGRESS.md) for exactly what works today.
 
 Documentation: [PROJECT_PLAN.md](PROJECT_PLAN.md) (spec) · [AGENTS.md](AGENTS.md) (engineering rules) · [PROGRESS.md](PROGRESS.md) (state) · [docs/DATABASE.md](docs/DATABASE.md) (schema + security)
@@ -31,7 +34,7 @@ npm install
 
 1. Create a project at <https://supabase.com> (region **Mumbai / ap-south-1** recommended).
    Under *Data access*: keep **Enable Data API** on, **Grant API access to new tables automatically** off, **Enable RLS on new tables automatically** on.
-2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, then `0004_location_groups.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
+2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, then `0005_timing.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
 5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development; for a deployment set it to your Vercel URL and add `https://<your-url>/**` to the redirect list.

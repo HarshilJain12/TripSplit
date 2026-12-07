@@ -11,7 +11,8 @@
 
 export type RouteSection = 'departure' | 'exploration' | 'return'
 export type StopType = 'location_group' | 'transit' | 'accommodation' | 'activity'
-export type StopStatus = 'planned' | 'done' | 'skipped'
+/** 'done' is shown as Completed. Never changed automatically. */
+export type StopStatus = 'planned' | 'in_progress' | 'done' | 'skipped'
 export type TransportMode = 'unspecified' | 'car' | 'bus' | 'train' | 'flight' | 'bike' | 'walk' | 'metro'
 export type StopAnchor = 'origin' | 'destination' | 'return'
 
@@ -28,6 +29,11 @@ export type Stop = {
   order_key: string
   arrival_at: string | null
   departure_at: string | null
+  /** Phase 5: the value is a calendar date in the trip timezone (stored as local midnight); the time is not known yet. */
+  arrival_time_tbd: boolean
+  departure_time_tbd: boolean
+  /** The user's "these timings are tentative" marker. */
+  schedule_tentative: boolean
   notes: string | null
   status: StopStatus
   version: number
@@ -56,6 +62,8 @@ export type Leg = {
   mode: TransportMode
   departure_at: string | null
   arrival_at: string | null
+  departure_time_tbd: boolean
+  arrival_time_tbd: boolean
   notes: string | null
   version: number
 }

@@ -8,7 +8,7 @@ import { GroupIcon } from './icons'
 export type GroupNodeData = {
   group: LocationGroup
   stopCount: number
-  /** Derived from the stops' planned times, e.g. "2–4 Dec". Null when no times are set. */
+  /** Derived from the stops' planned dates, e.g. "16–17 Dec · Day 2–3". Null when no stop is dated. */
   rangeText: string | null
 }
 /** Expanded group: a container; its stops are child nodes drawn inside it. (Not 'group': React Flow styles that built-in type.) */
@@ -19,7 +19,7 @@ export type GroupCardFlowNode = Node<GroupNodeData, 'groupCard'>
 const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1, minWidth: 0, minHeight: 0 }
 
 function summary(d: GroupNodeData) {
-  return `${d.stopCount} ${d.stopCount === 1 ? 'stop' : 'stops'}${d.rangeText ? ` · ${d.rangeText}` : ''}`
+  return `${d.rangeText ? `${d.rangeText} · ` : ''}${d.stopCount} ${d.stopCount === 1 ? 'stop' : 'stops'}`
 }
 
 const iconBtn =

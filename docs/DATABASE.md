@@ -150,6 +150,16 @@ no live stop in a deleted/unknown group; no live group without live stops (`rout
 
 **Tests:** `tests/db/groups.test.ts` (20 tests) and checks 48–60 of `supabase/tests/verify_security.sql`.
 
+## Migration 0005 (Phase 5): timing precision and validation
+
+* **New columns** (all `boolean not null default false`): `stops.arrival_time_tbd`, `stops.departure_time_tbd`, `stops.schedule_tentative`, `legs.departure_time_tbd`, `legs.arrival_time_tbd`. A `*_time_tbd` flag means the value is a **calendar date with an unknown time**; the stored instant is local midnight of that date in `trips.timezone` and is never displayed. Check constraints `stops_arrival_tbd_needs_value`, `stops_departure_tbd_needs_value`, `legs_departure_tbd_needs_value`, `legs_arrival_tbd_needs_value`: a flag can only be true when its timestamp is set.
+* **`stop_status`** gains `in_progress` (order: planned, in_progress, done, skipped). `done` is labelled "Completed" in the UI.
+* **`timing_in_order(trip, earlier, earlier_tbd, later, later_tbd)`** (internal, revoked from clients): null on either side → true; both exact → `later >= earlier`; otherwise compares `(x at time zone trips.timezone)::date`.
+* **Triggers** `stops_check_timing` / `stops_check_timing_insert` and `legs_check_timing` / `legs_check_timing_insert` (`security definer`, `search_path = ''`) raise `invalid_stop_times` / `invalid_leg_times` (SQLSTATE 22023) for a stop departing before it arrives or a leg arriving before it departs. The update triggers fire only when a timing column changes, so rows saved before 0005 with a reversed interval remain editable for other fields.
+* **Grants**: `update (arrival_time_tbd, departure_time_tbd, schedule_tentative)` on `stops` and `update (departure_time_tbd, arrival_time_tbd)` on `legs` to `authenticated`; the existing UPDATE policies (active member of a non-completed trip) apply; the client always adds `.eq('version', n)`. `get_route` returns the new columns automatically (`to_jsonb` rows).
+* Cross-stop conflicts (stop before an earlier stop, overlaps, leg vs neighbouring stops, outside the trip dates) are **warnings computed in `src/domain/timing.ts`**, never enforced here.
+* Tests: `tests/db/timing.test.ts`; `supabase/tests/verify_security.sql` checks 61–67.
+
 ## Migration strategy
 
 * Forward-only, numbered files: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration; add a new one.

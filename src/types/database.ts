@@ -121,6 +121,10 @@ export type Database = {
           arrival_at?: string | null
           departure_at?: string | null
           status?: StopStatus
+          // Phase 5 (migration 0005)
+          arrival_time_tbd?: boolean
+          departure_time_tbd?: boolean
+          schedule_tentative?: boolean
         }
         Relationships: []
       }
@@ -132,6 +136,8 @@ export type Database = {
           notes?: string | null
           departure_at?: string | null
           arrival_at?: string | null
+          departure_time_tbd?: boolean
+          arrival_time_tbd?: boolean
         }
         Relationships: []
       }

@@ -1,10 +1,22 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-07 ~23:45 IST by Claude Code (end of Phase 4)._
+_Last updated: 2026-12-08 ~01:05 IST by Claude Code (end of Phase 5)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
+- **Phase 5 (timing, dynamic day partitions, chronological planning) is implemented and verified** locally (typecheck, lint, **209 tests**, build) **and against the hosted Supabase project** (migration **0005 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 11 live API checks; two-session browser run incl. a mobile Timeline edit). See §4c and §7c. **Committed locally only — not pushed, not deployed** (the live site still runs Phase 4; 0005 is already on the hosted DB and is backward compatible with the Phase 4 code).
+
+### What works in Phase 5 (verified — see §7c)
+- **Stop schedule** (details panel, canvas and Timeline): planned arrival and departure as a **date plus an optional time**. A date without a time is saved as *date only* and shown as "Time TBD" (never as midnight). "These timings are tentative" checkbox. Derived duration ("4h stay", "1h 30m stay"; hotels in **nights by calendar date**, "2 nights"). Accommodation fields read "Check-in / arrival" and "Check-out / departure"; no expense is created.
+- **Status** for every stop: Planned / In progress / Completed / Skipped, picked with one tap in the panel (saved immediately, version-guarded); badge on the card and in the Timeline. Never changed automatically.
+- **Journey (leg) schedule**: departs/arrives (date + optional time), derived duration, **overnight indicator** (moon chip "Overnight" / "+1d" on the canvas, in the panel and in the Timeline), "Times incomplete" when only one end is known, **booking notes**. An overnight or multi-day journey stays **one leg**; no stop is created at midnight.
+- **Explicit sync** (never automatic): a leg panel offers "Use <stop>’s departure / arrival" (fills the form, then Save) and "Set <stop>’s departure / arrival to …" (writes that stop on click, version-guarded); a stop panel offers "Use the arriving / leaving journey’s time". Offers disappear once the two agree.
+- **Validation**: departure before arrival at a stop and arrival before departure of a journey are **rejected** — inline error + disabled Save in the UI, and a database trigger as the real guard (`invalid_stop_times`, `invalid_leg_times`; date-only values compare by calendar day). **Warnings, never blocks**: stop scheduled before an earlier stop in the route, overlapping the previous stop, journey leaving before its stop ends, journey arriving after the next stop starts, stop outside the trip dates. Shown live while editing, on cards (⚠ + tooltip), on journey chips, in the Timeline, and as a toolbar "N schedule warnings" button that opens the first one.
+- **Dynamic day partitions on the canvas**: a subtle dashed vertical separator with a flag "DAY 02 · 16 DEC" before the first stop of each new calendar day, numbered from the trip start date, computed from the **dates in itinerary order** (never from coordinates). They sit independently of the Departure/Exploration/Return chapters, also **between stops inside an expanded group** (the separator moves with a dragged group), and the layout opens a 40 px gap for each. Dragging a card never changes a date; Auto Arrange lines everything up with the day gaps. The flag scales up when zoomed out so it stays legible.
+- **Cards**: "16 Dec · 11 AM–3 PM", "16 Dec · Time TBD", "16 Dec · Arrival 11 AM", "16 Dec · Departs 10 PM", "16 Dec 8 AM – 18 Dec", "Unscheduled"; second line duration · Tentative; status badge.
+- **Group date summaries** (derived): "17–19 Dec · Day 3–5 · 3 stops" on the container header, the collapsed card, the group panel and the Timeline; nothing when no stop is dated.
+- **Timeline**: chapters → **day headings** ("Day 2 · Wed 16 Dec") → groups → stops with an aligned time column ("08:00 AM", "Time TBD", "—") → connections (mode, times "10 PM → 11 AM (+1) · 13h", overnight, incomplete, warnings). A group spanning days appears once per day ("Location group · continued"). Undated stops stay in place. **Tapping a stop, connection or group opens the same details panel** as the canvas (right drawer on desktop, bottom sheet on phones), including "add a stop to this group".
 - **Phase 4 (location groups, stop categories, transport connectors) is implemented and verified** locally (typecheck, lint, **177 tests**, build) **and against the hosted Supabase project** (migration **0004 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 16-check live multi-user API run; two-session browser walkthrough). See §4b and §7b. **Phase 4 is pushed (`280cc2c`, owner-approved) and live on Vercel** — verified 2026-12-07 ~23:55 IST that the deployed bundles have the same content hashes as the locally verified build (`App-CZS9KGn2.js`, `CanvasView-CfgNVzxY.js`). Not yet clicked through on the live URL itself.
 - **Phase 3** (core interactive travel canvas) is verified (§7a) and pushed (`f124a88`, docs `9bddb11`).
 
@@ -58,7 +70,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; pushed + deployed) |
 | 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
-| 5 Details panel, timing, day partitions | ⏳ |
+| 5 Details panel, timing, day partitions | ✅ done (hosted-verified; committed locally, **not pushed**) |
 | 6 Collaboration, roles, participation | ⏳ |
 | 7 Expense engine & estimates | ⏳ |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
@@ -74,7 +86,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001–0004 applied**; `verify_security.sql` passed after 0004 (owner-run); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
+| Supabase project | ✅ migrations **0001–0005 applied**; `verify_security.sql` passed after 0005 (owner-run, 2026-12-08 ~00:40 IST); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
 | Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
@@ -151,6 +163,29 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **Group layout and persistence.** Order and membership live only in the database (`stops.order_key`, `stops.group_id`), changed only by revision-guarded RPCs. The layout is derived: each chapter lays out its *items* (standalone stops and groups) left to right; a collapsed group takes a card slot, an expanded group takes a container sized from its stops, and its stops are React Flow child nodes positioned **relative to the container** (activities on the lower row, as elsewhere). Saved drags are offsets from those slots: `stop_layout` for stops (relative to the container for grouped stops), `group_layout` for the container/card. Joining or leaving a group resets that stop's offset (its coordinate space changed). Collapse state is personal (`localStorage` key `tripsplit:collapsed-groups:<tripId>`, default expanded) and changes only the view.
 
+## 4c. Implemented in Phase 5
+
+**New dependencies: none.**
+
+**Migration** `supabase/migrations/0005_timing.sql` (forward-only; reference in `docs/DATABASE.md` → "Migration 0005"):
+- `stops.arrival_time_tbd`, `stops.departure_time_tbd`, `stops.schedule_tentative`, `legs.departure_time_tbd`, `legs.arrival_time_tbd` (boolean, default false); check constraints "a TBD flag needs a value".
+- `stop_status` gains `in_progress` (`done` is labelled *Completed*).
+- Triggers `stops_check_timing` / `legs_check_timing` (insert + update of timing columns only) reject reversed intervals via `timing_in_order()` (exact vs exact = instants; otherwise calendar days in `trips.timezone`). Rows saved before Phase 5 with a reversed interval can still be renamed (the trigger fires only when timing columns change).
+- Column grants for the new fields (same pattern as 0003: any active member of a non-completed trip, version-guarded by the client). Helper/trigger functions are revoked from clients. RLS and RPCs unchanged.
+
+**Code**
+- Pure/tested: `src/domain/timing.ts` (new: `TimePoint`, `compareTimes`, date/time ↔ input conversion, `formatClock`/`formatClockPadded`, `stayDuration`, `nightsBetween`, `journeyTiming`, card/leg labels, `dayNumber`, `dayMarkerLabel`, `dayHeading`, `dayBreaks`, `groupDateSummary`, `timingWarnings`, `legSyncActions`), `src/domain/layout.ts` (`NODE_H` 108, `DAY_GAP` 40, `dayMarkers`), `src/domain/route.ts` (new fields, `in_progress`). Tests: `src/domain/timing.test.ts` (24).
+- Data: `src/services/route.ts` (`StopChanges`/`LegChanges` + flags), `src/types/database.ts`, `src/features/trips/messages.ts` (3 messages).
+- UI: `src/features/route/ScheduleFields.tsx` (new: date + optional time input, warning list, overnight chip), `DayMarkerNode.tsx` (new), `DetailsPanel.tsx` (schedule section, status buttons, sync offers, leg journey section, group day summary), `TravelCanvas.tsx` (day breaks → layout, separators, warnings button), `StopNode.tsx` (timing footer, status labels), `LegEdge.tsx` (journey chip), `GroupNode.tsx` (day-range summary), `src/features/workspace/views/TimelineView.tsx` (rewritten).
+- DB tests: `tests/db/timing.test.ts` (8), `supabase/tests/verify_security.sql` checks 61–67.
+- Screenshots: `docs/screenshots/phase5-*.jpg`.
+
+**Day partition architecture.** `dayBreaks(stops in itinerary order)` walks the route once: each stop's day is its arrival day, else its departure day (trip timezone); a break is placed before the first stop of each *later* day. Undated stops never start a day and stay where they are; a stop dated *earlier* than the running day starts nothing (it gets a "scheduled before" warning instead). The same break list feeds (a) `computeLayout`, which adds `DAY_GAP` before each break — before a standalone stop/collapsed card, or between two stops inside an expanded group — and returns marker x-positions derived from **auto slots** (never from saved drags), and (b) the Timeline, which emits a day heading before the break and splits groups at breaks. Collapsed groups hide their inner separators; their card shows the day range. Day numbers come from `trips.start_date` (Day 1); a day outside the trip shows the date only and the stop gets an "outside the trip dates" warning.
+
+**Date / timezone strategy.** Every stored time is a `timestamptz` instant; every date shown, compared or bucketed is computed in the **trip's IANA timezone** (`trips.timezone`, default `Asia/Kolkata`) with `Intl` — the viewer's browser timezone never changes a day. "Date only" = the flag `*_time_tbd` + an instant at local midnight of that date in the trip zone; the UI never displays that midnight, and any comparison involving a date-only value compares calendar days only (client `compareTimes` and SQL `timing_in_order` implement the same rule).
+
+**Overnight / multi-day handling.** A journey is always one leg row regardless of how many midnights it crosses. `journeyTiming` derives the duration (only when both ends are exact), `overnight` and `daysLater` (calendar-day difference in the trip zone); the canvas chip shows "🌙 13h" / "+1d", the Timeline "10 PM → 11 AM (+1) · 13h · Overnight". No artificial midnight stop, no split leg; the next day's separator appears before the arrival stop. Hotel stays count **nights by calendar date**; outings after a check-in are not flagged as overlapping the stay.
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -193,6 +228,13 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-07 | **Phase 4:** the start/return anchors are not offered as "join group" suggestions (the DB would allow it); groups containing an anchor cannot change chapter. | Decided |
 | 2026-12-07 | **Phase 4:** vehicle animation only on the selected connection; toggle in the zoom panel; off by default under `prefers-reduced-motion`. | Decided |
 | 2026-12-07 | **Phase 4 fix (Phase 3 bug):** React Flow 13 treats numeric `padding` as **pixels**; fit/jump now use percentage strings (`'5%'`, `'8%'`), so Jump-to-chapter really fits the chapter. | Decided |
+| 2026-12-08 | **Phase 5:** "date only" = existing `timestamptz` column + a `*_time_tbd` flag, value = local midnight in the trip timezone (no new date columns, so every existing time stays valid and `get_route` needs no change). | Decided |
+| 2026-12-08 | **Phase 5:** reversed intervals inside one stop / one leg are **rejected** (client + DB trigger, as briefed); every cross-stop conflict is a **warning** computed in `domain/`. The trigger fires only when timing columns change, so older rows stay editable. Supersedes the Phase 3 "you can still save" warning. | Decided |
+| 2026-12-08 | **Phase 5:** status `in_progress` added; `done` is shown as "Completed" (enum value not renamed). Status is a one-tap action for every stop (not only activities), saved immediately. | Decided |
+| 2026-12-08 | **Phase 5:** a stop's calendar day = arrival day, else departure day; day separators are derived from dates in itinerary order and positioned from auto slots, never from drags. PROJECT_PLAN §8's proposed "undated stop inherits the previous day" is implemented as "undated stops stay in place and start no day". | Decided |
+| 2026-12-08 | **Phase 5:** leg ↔ stop times are never synced automatically; explicit buttons in both panels (fill-the-form or write-the-other-row). | Decided |
+| 2026-12-08 | **Phase 5:** activities after an accommodation stop may start before its check-out (a stay contains outings), so they are not "overlap" warnings. | Decided |
+| 2026-12-08 | **Phase 5:** the Timeline opens the same `DetailsPanel`/`InsertStopDialog` as the canvas (drawer / bottom sheet); reordering stays a canvas/panel action. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
@@ -227,7 +269,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -275,9 +317,31 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Mobile 375×812 | ✅ no horizontal overflow; toolbar now one scrollable 44 px row (was 5 rows — fixed); canvas 560 px tall; zoom % hidden on small screens |
 | Not verified | ⚠️ `prefers-reduced-motion` default (code path only); real touch/pinch on a device; screen reader; other browsers; production-build performance; the group card's own Expand/⋯ buttons are small at low zoom (tapping the card opens the panel, which has a 44 px Expand button) |
 
+## 7c. Phase 5 test results (2026-12-08 ~00:20–01:00 IST, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ✅ 0 errors, 0 warnings |
+| `npm test` | ✅ 11 files, **209 tests** (177 before + **24** `src/domain/timing.test.ts` + **8** `tests/db/timing.test.ts`; `verify_security.sql` now runs checks 1–67 in PGlite) |
+| `npm run build` | ✅ |
+| Domain tests | ✅ date-only stored as local midnight and shown as "Time TBD"; trip-zone day (02:00 IST is 16 Dec, not 15 Dec UTC); 12 h clock; precision-aware comparison; stay hours, nights by calendar date, unknown durations null; overnight journey "10 PM → 11 AM (+1) · 13h"; date-only multi-day journey; every card-label combination; day numbering incl. outside trip; breaks (undated in place, earlier date starts nothing, Day 05 after a gap); group "16–17 Dec · Day 2–3"; warnings (before previous, overlap, outside trip, leg early/late, hotel-stay exemption, same-day date-only no conflict, clean schedule none); sync offers (prefill, both directions, none when equal); layout day gaps/markers incl. inner group, collapsed group, drag offsets ignored |
+| DB tests (PGlite, roles emulated) | ✅ Member sets times/date-only/tentative/In progress; reversed stop interval rejected, same-day date-only accepted, earlier date-only rejected; TBD flag needs a value; legacy reversed row still renameable; outsider 0 rows / reads nothing; stale version 0 rows; timing edits leave order and revision; overnight leg stays one leg, reversed leg rejected; insert_stop keeps a timed leg's times + precision |
+| Hosted `verify_security.sql` (owner, after applying 0005) | ✅ "ALL SECURITY CHECKS PASSED" (owner's report; I did not see the output) |
+| **Hosted live API run, 3 accounts** | ✅ **11/11 Phase 5 checks passed**: new columns in `get_route`; Member date-only + tentative + In progress; `invalid_stop_times`; `invalid_leg_times`; overnight journey stays one leg; timing edits keep order + revision; outsider 0 rows; stale version 0 rows; TBD without date rejected; `timing_in_order` not callable; insert on a timed leg keeps it. Two script assertions were **my mistakes, not app bugs**: "trip timezone not client-editable" (it *is* admin-editable by Phase 1 design — `grant update (… timezone …)`; the UI does not expose it) and "14 stops" (the demo has 13). |
+| **Browser, two sessions** (A Asha `localhost`, B Bilal `[::1]`), demo "Manali Diaries" seeded with the brief's schedule | ✅ canvas shows DAY 01…DAY 07 separators (inside "Around Manali" too), card timings, "2 nights", "Time TBD · Tentative", "In progress"/"Completed" badges, overnight chips 23h/13h/12h/+1d, group summaries "16 Dec · Day 2 · 6 stops" / "17–19 Dec · Day 3–5 · 3 stops"; panel: departure date without time → "Time TBD" hint; 2 PM departure before 3:30 PM arrival → inline error + Save disabled; 5 PM + tentative saved → card "3:30 PM–5 PM / 1h 30m stay · Tentative"; status "Completed" one tap, then a notes save (no false conflict); leg "Use Hotel Checkout’s departure" filled 16 Dec 18:00 and saved, offer disappeared; leg → stop "Set Sissu’s departure to 19 Dec · 6 PM" wrote the stop ("9h stay"); **B's API edit made a conflict → A's canvas showed "1 schedule warning" live**, the 18 Dec separator disappeared; warning button opened Solang Valley with the warning; correcting it to "18 Dec, time TBD" cleared the warning live and restored 7 separators; **drag** moved a card (`stop_layout` dx 64/dy 20 only — times, version and revision unchanged); Auto Arrange reset it; A edited Hotel Check-in → **B's Timeline updated live** (08:30 AM); **concurrent edit**: B (phone-size Timeline, bottom sheet) typed 09:00 while A saved 08:45 → B saw "Someone else updated this stop", kept the draft, the save was refused with the reload message |
+| Mobile 375×812 | ✅ no horizontal overflow on the Timeline; time column + cards fit; bottom-sheet panel 75 % height with date/time inputs side by side |
+| Not verified | ⚠️ the live Vercel URL (Phase 5 not pushed); real touch devices; screen reader; non-Chromium browsers (`<button>` inside the Timeline group `<summary>` checked in Chromium only); DST timezones in the UI (unit-tested only for Asia/Kolkata + the existing DST test in `zonedTime.test.ts`) |
+
 ## 8. Known bugs / limitations / mocks
 
-- **Mocks: none.** Phase 4 known issues:
+- **Mocks: none.** Phase 5 known issues / limitations:
+  - **Changing `trips.timezone` would move date-only values** to another day (they are anchored at local midnight of the old zone). The UI does not expose timezone editing, but an admin could change it via the API (Phase 1 grant). Exact times stay correct instants.
+  - A day with no stop starting on it (e.g. spent entirely on an overnight journey, or a gap) has no separator/heading; day numbers jump (Day 03 → Day 05). The journey shows "+1".
+  - Separators are placed from auto-layout slots: a card dragged far away keeps its date but not its visual day column until Auto Arrange.
+  - Timing warnings are computed in the browser only (the DB enforces only the within-stop / within-leg rule), so API clients can save conflicting cross-stop schedules (by design: warnings, not blocks).
+  - The arrival/departure date inputs set `min` to the arrival/departure date; typing an earlier date is still possible and is caught by validation.
+  - At low zoom the card's timing line truncates long ranges ("16 Dec 8 AM – 18 Dec …"); full text is in the tooltip, panel and Timeline.
+- Phase 4 known issues:
   - Moving a stop or group re-points the existing connections, so a connection's mode stays with its position, not with the pair of places (Phase 3 semantics; e.g. after moving "Old Manali" earlier, Bike ended up on Solang Valley → Hadimba Temple). Users re-pick the mode.
   - On-canvas buttons *inside* nodes (⋯, card Expand) are not counter-scaled like the connection buttons; at low zoom they are small. The whole card is tappable and opens the panel with full-size actions.
   - Collapse state is per browser; a new device starts with every group expanded.
@@ -298,15 +362,15 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 5
+## 9. Readiness for Phase 6
 
-Ready. The Details panel already shows stops, connections and groups (with parent group and chapter); stop and leg times are stored as UTC instants with trip-timezone input/output (`zonedTime.ts`); `groupTimeRange` derives ranges; check-in/check-out exist as separate accommodation stops (no automatic expenses). Phase 5 (timing, day partitions) can bucket stops/legs by `dayKeyInZone` without schema changes to groups; the node footer's `data-slot="indicators"` is reserved for participants/spend/status indicators.
+Ready. Timing is complete and isolated in `src/domain/timing.ts`; the stop/leg times that Phase 6 participation (and later eligibility, PROJECT_PLAN §13) will compare against are reliable instants with a precision flag, and `compareTimes` already handles date-only values. The details panel has room for a participants section; the card footer's `data-slot="indicators"` still has space for a participant indicator. Nothing in Phase 5 touches members, roles or money.
 
 ## 10. Recommended next steps
 
-1. Owner: smoke-test groups on https://trip-split-olive.vercel.app/ (Phase 4 is deployed).
+1. Owner: approve pushing the Phase 5 commit (0005 is already applied on the hosted DB, so the deploy order is satisfied); then smoke-test the live URL (dates, Timeline).
 2. Owner: run the cleanup SQL (§6) before the demo/submission.
-3. Phase 5 (details panel timing, day partitions) — only when the owner starts it.
+3. Phase 6 (collaboration, roles, participation) — only when the owner starts it.
 
 ## 11. Time log
 
@@ -321,3 +385,5 @@ Ready. The Details panel already shows stops, connections and groups (with paren
 | 2026-12-07 ~22:15 | Phase 3 implemented, hosted-verified (migration 0003, 43 live checks, two-session browser run); committed locally |
 | 2026-12-07 ~22:50 | Phase 3 pushed; Vercel deployment live |
 | 2026-12-07 ~23:45 | Phase 4 implemented, hosted-verified (migration 0004 + verify_security by owner, 16 live checks, two-session browser run); committed locally |
+| 2026-12-07 ~23:55 | Phase 4 pushed and live on Vercel |
+| 2026-12-08 ~01:05 | Phase 5 implemented, hosted-verified (migration 0005 + verify_security by owner, 11 live checks, two-session browser run); committed locally |

@@ -8,13 +8,22 @@ import {
   type Edge,
   type EdgeProps,
 } from '@xyflow/react'
-import { Plus } from 'lucide-react'
+import { AlertTriangle, Moon, Plus } from 'lucide-react'
 import type { Leg, TransportMode } from '@/domain/route'
+import type { JourneyTiming } from '@/domain/timing'
 import { modeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
 import { ModeIcon, VehicleGlyph } from './icons'
 
-export type LegEdgeData = { leg: Leg; fromName: string; toName: string }
+export type LegEdgeData = {
+  leg: Leg
+  fromName: string
+  toName: string
+  /** Derived journey facts (overnight, duration) — one leg however many midnights it crosses. */
+  timing: JourneyTiming
+  timingText: string | null
+  warnings: string[]
+}
 export type LegFlowEdge = Edge<LegEdgeData, 'leg'>
 
 type Layer = { stroke: string; width: number; dash?: string; cap?: 'round' | 'butt'; opacity?: number }
@@ -96,7 +105,8 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
   if (!data) return null
   // Keep the on-canvas buttons tappable when the canvas is zoomed out (they live inside the zoomed layer).
   const grow = Math.min(2, Math.max(1, 1 / zoom))
-  const { leg, fromName, toName } = data
+  const { leg, fromName, toName, timing, timingText, warnings } = data
+  const chip = timing.overnight || timing.duration || warnings.length > 0
 
   const [path, labelX, labelY] =
     leg.mode === 'flight'
@@ -171,6 +181,28 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
             </span>
           )}
         </button>
+        {/* Journey chip: overnight / duration / warning. Opens the connection like the badge. */}
+        {chip && (
+          <button
+            type="button"
+            onClick={() => onSelectLeg(leg.id)}
+            title={[timingText, ...warnings].filter(Boolean).join('\n')}
+            aria-label={`Journey ${timingText ?? ''}${timing.overnight ? ', overnight' : ''}${warnings.length ? `, ${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}` : ''}. Open details`}
+            className="nodrag nopan absolute flex min-h-8 items-center"
+            style={{ transform: `translate(-50%, 0) translate(${labelX}px, ${labelY + 16}px)`, pointerEvents: 'all', zIndex: 1100 }}
+          >
+            <span
+              className={
+                'flex items-center gap-1 whitespace-nowrap rounded-sm border bg-surface px-1.5 py-0.5 text-[0.6875rem] font-semibold shadow-card ' +
+                (warnings.length ? 'border-mustard text-mustard-deep' : 'border-line-strong text-slate-deep')
+              }
+            >
+              {warnings.length > 0 && <AlertTriangle className="size-3" aria-hidden="true" />}
+              {timing.overnight && <Moon className="size-3" aria-hidden="true" />}
+              {timing.duration ?? (timing.overnight ? `+${timing.daysLater}d` : 'Check')}
+            </span>
+          </button>
+        )}
         {/* Plus: insert a stop between the two stops this connection joins. */}
         {canEdit && (
           <button

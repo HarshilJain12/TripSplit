@@ -155,6 +155,8 @@ Connections are interactive. Clicking opens: mode picker, departure/arrival deta
 - Must support: tentative/incomplete timings, overnight transport, multi-day stays, transport that crosses midnight.
 - Missing timings never block itinerary creation. **Conflicting timings produce warnings, not blocks.**
 
+**Implemented in Phase 5 (2026-12-08)** — see `PROGRESS.md` §4c and decisions log: day = a stop's arrival (else departure) date in the trip timezone; separators/day headings are derived from dates in itinerary order (never positions); undated stops stay in place and start no day (refinement of the proposal below); date-only values ("Time TBD") via `*_time_tbd` flags; within-stop/within-leg reversed intervals are rejected (client + DB trigger), all other conflicts are warnings; an overnight journey stays one leg.
+
 `[PROPOSED]` Rules: day bucketing uses the **trip's IANA timezone** (§21 G1). A stop/leg with no time inherits the day of the nearest preceding timed item and is shown as *unscheduled/tentative*. A leg or stay that crosses midnight spans multiple day bands. Warnings: departure before arrival on the same stop, leg arrival before its departure, a stop starting before the previous stop's departure, a stop outside the trip date range.
 
 ---

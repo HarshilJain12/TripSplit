@@ -15,7 +15,8 @@ import type { GroupOffset, LayoutOffset, RouteItem, RouteSection, Stop, StopType
 import { SECTION_ORDER } from './route'
 
 export const NODE_W = 168
-export const NODE_H = 96
+/** Room for name, timing line and a status/duration line. */
+export const NODE_H = 108
 /** Gap between consecutive items on the main line. */
 export const GAP_X = 96
 /** Gap between stops inside an expanded group. */
@@ -35,6 +36,8 @@ export const ROW1_Y = MAIN_Y + NODE_H + ROW_GAP
 export const REGION_H = ROW1_Y + NODE_H + 20 + 28
 export const CARD_W = 184
 export const CARD_H = 128
+/** Extra space where a new calendar day starts, to hold the day separator. */
+export const DAY_GAP = 40
 const CARD_Y = MAIN_Y + NODE_H / 2 - CARD_H / 2
 
 export interface Point {
@@ -71,6 +74,20 @@ export interface CanvasLayout {
   /** Stop id -> group id, for stops drawn inside an expanded group. */
   parentOf: Map<string, string>
   regions: Region[]
+  /**
+   * Day separators: x (absolute) of the vertical line drawn before the stop or
+   * group where a new calendar day starts. Derived from the auto slots, so
+   * dragging a card never changes a day.
+   */
+  dayMarkers: DayMarkerSlot[]
+}
+
+export interface DayMarkerSlot {
+  /** The stop starting the day (the break), as given in `breaks`. */
+  stopId: string
+  x: number
+  /** Set when the separator sits inside an expanded group (between two of its stops). */
+  groupId: string | null
 }
 
 /** Activities hang below the main line, like a side trip from the route. */
@@ -82,9 +99,14 @@ function rowY(type: StopType): number {
   return rowFor(type) === 1 ? ROW1_Y : MAIN_Y
 }
 
-export function expandedGroupSize(stops: readonly Stop[]): { width: number; height: number } {
+/** Breaks inside a group (not before its first stop: that separator is drawn outside the group). */
+function innerBreaks(stops: readonly Stop[], breaks: ReadonlySet<string>): number {
+  return stops.filter((s, i) => i > 0 && breaks.has(s.id)).length
+}
+
+export function expandedGroupSize(stops: readonly Stop[], breaks: ReadonlySet<string> = new Set()): { width: number; height: number } {
   const n = Math.max(stops.length, 1)
-  const width = GROUP_PAD_X * 2 + n * NODE_W + (n - 1) * GAP_IN
+  const width = GROUP_PAD_X * 2 + n * NODE_W + (n - 1) * GAP_IN + innerBreaks(stops, breaks) * DAY_GAP
   const lowest = stops.some((s) => rowFor(s.node_type) === 1) ? ROW1_Y : MAIN_Y
   return { width, height: lowest + NODE_H + 20 - GROUP_TOP }
 }
@@ -94,6 +116,8 @@ export function computeLayout(
   offsets: readonly LayoutOffset[] = [],
   groupOffsets: readonly GroupOffset[] = [],
   collapsed: ReadonlySet<string> = new Set(),
+  /** Stop ids where a new calendar day starts (timing.dayBreaks). */
+  breaks: ReadonlySet<string> = new Set(),
 ): CanvasLayout {
   const offsetById = new Map(offsets.map((o) => [o.stop_id, o]))
   const groupOffsetById = new Map(groupOffsets.map((o) => [o.group_id, o]))
@@ -102,6 +126,7 @@ export function computeLayout(
   const groups = new Map<string, GroupBox>()
   const parentOf = new Map<string, string>()
   const regions: Region[] = []
+  const dayMarkers: DayMarkerSlot[] = []
 
   const place = (id: string, slot: Point, o: { dx: number; dy: number } | undefined) => {
     slots.set(id, slot)
@@ -114,7 +139,15 @@ export function computeLayout(
     let x = cursor + REGION_PAD_X
     let count = 0
     inSection.forEach((item, i) => {
-      if (i > 0) x += GAP_X
+      const gap = i > 0 ? GAP_X : 0
+      x += gap
+      const first = item.kind === 'stop' ? item.stop : item.stops[0]!
+      if (breaks.has(first.id)) {
+        // Make room and centre the separator in the widened gap.
+        x += DAY_GAP
+        const before = i > 0 ? gap + DAY_GAP : REGION_PAD_X + DAY_GAP
+        dayMarkers.push({ stopId: first.id, x: x - before / 2, groupId: null })
+      }
       if (item.kind === 'stop') {
         place(item.stop.id, { x, y: rowY(item.stop.node_type) }, offsetById.get(item.stop.id))
         x += NODE_W
@@ -131,13 +164,23 @@ export function computeLayout(
         x += CARD_W
         return
       }
-      const size = expandedGroupSize(item.stops)
+      const size = expandedGroupSize(item.stops, breaks)
       const slot = { x, y: GROUP_TOP }
       place(gid, slot, go)
       groups.set(gid, { groupId: gid, collapsed: false, slot, position: positions.get(gid)!, ...size })
+      let lx = GROUP_PAD_X
       item.stops.forEach((stop, j) => {
+        if (j > 0) {
+          lx += GAP_IN
+          if (breaks.has(stop.id)) {
+            lx += DAY_GAP
+            // Relative to the group, so the separator travels with a dragged group.
+            dayMarkers.push({ stopId: stop.id, x: lx - (GAP_IN + DAY_GAP) / 2, groupId: gid })
+          }
+        }
         parentOf.set(stop.id, gid)
-        place(stop.id, { x: GROUP_PAD_X + j * (NODE_W + GAP_IN), y: rowY(stop.node_type) - GROUP_TOP }, offsetById.get(stop.id))
+        place(stop.id, { x: lx, y: rowY(stop.node_type) - GROUP_TOP }, offsetById.get(stop.id))
+        lx += NODE_W
       })
       x += size.width
     })
@@ -146,7 +189,7 @@ export function computeLayout(
     regions.push({ section, x: cursor, y: 0, width, height: REGION_H, count })
     cursor += width + REGION_GAP
   }
-  return { slots, positions, groups, parentOf, regions }
+  return { slots, positions, groups, parentOf, regions, dayMarkers }
 }
 
 /** Offset that makes a node sit at `position`, given its auto slot (same coordinate space). */

@@ -202,6 +202,9 @@ export type StopChanges = {
   notes?: string | null
   arrival_at?: string | null
   departure_at?: string | null
+  arrival_time_tbd?: boolean
+  departure_time_tbd?: boolean
+  schedule_tentative?: boolean
   status?: StopStatus
 }
 
@@ -210,6 +213,8 @@ export type LegChanges = {
   notes?: string | null
   departure_at?: string | null
   arrival_at?: string | null
+  departure_time_tbd?: boolean
+  arrival_time_tbd?: boolean
 }
 
 /** Updates only the given columns. Throws a conflict error if the row changed or vanished. */

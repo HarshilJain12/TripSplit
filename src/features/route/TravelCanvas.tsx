@@ -14,26 +14,40 @@ import {
   type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ChevronsDownUp, ChevronsUpDown, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus } from 'lucide-react'
-import { boundsOf, computeLayout, NODE_H, NODE_W, offsetFor, type Point } from '@/domain/layout'
+import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus } from 'lucide-react'
+import { boundsOf, computeLayout, GROUP_TOP, MAIN_Y, NODE_H, NODE_W, offsetFor, REGION_H, REGION_HEADER_H, type Point } from '@/domain/layout'
 import { visibleLegs } from '@/domain/groupView'
-import { groupTimeRange, type RouteSection } from '@/domain/route'
+import type { RouteSection } from '@/domain/route'
+import {
+  dayBreaks,
+  groupDateSummary,
+  journeyTiming,
+  legTimingLabel,
+  stayDuration,
+  stopTimingLabel,
+  timingWarnings,
+} from '@/domain/timing'
 import { SECTION_LABEL } from '@/domain/transport'
-import { formatZoned, formatZonedDayRange } from '@/domain/zonedTime'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { CanvasActionsContext, type CanvasActions } from './canvasActions'
+import { DayMarkerNode, type DayMarkerFlowNode } from './DayMarkerNode'
 import { GroupCardNode, GroupContainerNode, type GroupCardFlowNode, type GroupFlowNode } from './GroupNode'
 import { LegEdge, type LegFlowEdge } from './LegEdge'
 import { RegionNode, type RegionFlowNode } from './RegionNode'
 import { useRoute } from './routeContext'
 import { StopNode, type StopFlowNode } from './StopNode'
 
-const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode }
+const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
+
+/** Day separators: the flag sits in the strip under the chapter title, the line runs to the bottom of the chapter. */
+const MARKER_TOP = REGION_HEADER_H - 26
+const MARKER_H = REGION_H - 12 - MARKER_TOP
+const FLAG_H = 22
 const edgeTypes: EdgeTypes = { leg: LegEdge }
 
 export type Selection = { kind: 'stop' | 'leg' | 'group'; id: string } | null
 
-type AnyNode = StopFlowNode | RegionFlowNode | GroupFlowNode | GroupCardFlowNode
+type AnyNode = StopFlowNode | RegionFlowNode | GroupFlowNode | GroupCardFlowNode | DayMarkerFlowNode
 
 type Props = {
   selection: Selection
@@ -77,18 +91,21 @@ function CanvasBody({
   const { canEdit, busy } = route
   const [animate, setAnimate] = useState(() => !prefersReducedMotion())
 
+  const tz = trip.timezone
+  // Calendar-day partitions come from the stops' DATES in itinerary order (trip timezone),
+  // never from canvas coordinates.
+  const breaks = useMemo(() => dayBreaks(model.stops, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
+  const breakIds = useMemo(() => new Set(breaks.map((b) => b.stopId)), [breaks])
   const layout = useMemo(
-    () => computeLayout(model.items, snapshot.layout, snapshot.group_layout, collapsed),
-    [model, snapshot.layout, snapshot.group_layout, collapsed],
+    () => computeLayout(model.items, snapshot.layout, snapshot.group_layout, collapsed, breakIds),
+    [model, snapshot.layout, snapshot.group_layout, collapsed, breakIds],
   )
+  const warnings = useMemo(() => timingWarnings(model, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
   const rangeTexts = useMemo(() => {
     const out = new Map<string, string | null>()
-    for (const [id, stops] of model.groupStops) {
-      const r = groupTimeRange(stops)
-      out.set(id, r ? formatZonedDayRange(r.start, r.end, trip.timezone) : null)
-    }
+    for (const [id, stops] of model.groupStops) out.set(id, groupDateSummary(stops, tz, trip.start_date))
     return out
-  }, [model, trip.timezone])
+  }, [model, tz, trip.start_date])
 
   // While dragging, the node's live position is held here — locally only, no writes.
   // It is tied to the layout it started from, so it vanishes as soon as the saved layout arrives.
@@ -121,11 +138,9 @@ function CanvasBody({
         ...(parentId ? { parentId, extent: 'parent' as const } : {}),
         data: {
           stop,
-          timeText: stop.arrival_at
-            ? formatZoned(stop.arrival_at, trip.timezone)
-            : stop.departure_at
-              ? `Leave ${formatZoned(stop.departure_at, trip.timezone)}`
-              : null,
+          timeText: stopTimingLabel(stop, tz),
+          durationText: stayDuration(stop, tz),
+          warnings: (warnings.stops.get(stop.id) ?? []).map((w) => w.message),
         },
         draggable: canEdit && !busy,
         selected: selection?.kind === 'stop' && selection.id === stop.id,
@@ -160,8 +175,34 @@ function CanvasBody({
         for (const stop of item.stops) out.push(stopNode(stop.id, item.group.id))
       }
     }
+    const labelOf = new Map(breaks.map((b) => [b.stopId, b.label]))
+    for (const m of layout.dayMarkers) {
+      const box = m.groupId ? layout.groups.get(m.groupId) : undefined
+      const gp = box ? (overrides?.[box.groupId] ?? box.position) : null
+      const segments = box
+        ? [
+            { top: FLAG_H, bottom: GROUP_TOP - MARKER_TOP },
+            { top: MAIN_Y - MARKER_TOP - 6, bottom: MARKER_H },
+          ]
+        : [{ top: FLAG_H, bottom: MARKER_H }]
+      out.push({
+        id: `day-${m.stopId}`,
+        type: 'dayMarker',
+        // Inside an expanded group the separator travels with the group.
+        position: box && gp ? { x: gp.x + m.x, y: MARKER_TOP + (gp.y - box.slot.y) } : { x: m.x, y: MARKER_TOP },
+        width: 2,
+        height: MARKER_H,
+        data: { label: labelOf.get(m.stopId) ?? '', segments },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        connectable: false,
+        deletable: false,
+        zIndex: 1,
+      })
+    }
     return out
-  }, [layout, model, overrides, selection, canEdit, busy, trip.timezone, rangeTexts])
+  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
@@ -171,13 +212,20 @@ function CanvasBody({
         source: v.source,
         target: v.target,
         // The details panel and "+" always act on the REAL stops this leg joins.
-        data: { leg: v.leg, fromName: v.from.name, toName: v.to.name },
+        data: {
+          leg: v.leg,
+          fromName: v.from.name,
+          toName: v.to.name,
+          timing: journeyTiming(v.leg, tz),
+          timingText: legTimingLabel(v.leg, tz),
+          warnings: (warnings.legs.get(v.leg.id) ?? []).map((w) => w.message),
+        },
         selected: selection?.kind === 'leg' && selection.id === v.leg.id,
         focusable: true,
         deletable: false,
         zIndex: 1,
       })),
-    [model, collapsed, selection],
+    [model, collapsed, selection, tz, warnings],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AnyNode>>(
@@ -261,6 +309,17 @@ function CanvasBody({
   }
 
   const groupIds = useMemo(() => [...model.groupById.keys()], [model])
+  const warnedStops = model.stops.filter((st) => warnings.stops.has(st.id))
+  const warnedLegs = model.stops.map((st) => model.legAfter.get(st.id)).filter((l) => !!l && warnings.legs.has(l.id))
+  const warningCount = warnedStops.length + warnedLegs.length
+  const showFirstWarning = () => {
+    const st = warnedStops[0]
+    if (st) {
+      onSelect({ kind: 'stop', id: st.id })
+      const p = absolute(st.id)
+      if (p && !(st.group_id && collapsed.has(st.group_id))) void rf.setCenter(p.x + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 })
+    } else if (warnedLegs[0]) onSelect({ kind: 'leg', id: warnedLegs[0].id })
+  }
   const anyExpanded = groupIds.some((id) => !collapsed.has(id))
 
   const actions = useMemo<CanvasActions>(
@@ -342,6 +401,16 @@ function CanvasBody({
               </label>
             )}
           </nav>
+          {warningCount > 0 && (
+            <button
+              type="button"
+              onClick={showFirstWarning}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-mustard-deep hover:bg-mustard/15"
+              title="Schedule warnings never block saving. Open the first one."
+            >
+              <AlertTriangle className="size-4" aria-hidden="true" /> {warningCount} schedule {warningCount === 1 ? 'warning' : 'warnings'}
+            </button>
+          )}
           {groupIds.length > 0 && (
             <button type="button" onClick={() => onSetAllGroups(anyExpanded)} className={toolBtn} title="Only changes your own view">
               {anyExpanded ? <ChevronsDownUp className="size-4" aria-hidden="true" /> : <ChevronsUpDown className="size-4" aria-hidden="true" />}
@@ -385,7 +454,7 @@ function CanvasBody({
               style={{ width: 150, height: 90, marginBottom: 60 }}
               className="!hidden lg:!block"
               nodeColor={(n) =>
-                n.type === 'region' ? 'transparent' : n.type === 'groupBox' ? 'rgba(185,111,80,0.18)' : n.type === 'groupCard' ? '#b96f50' : '#3E6255'
+                n.type === 'region' || n.type === 'dayMarker' ? 'transparent' : n.type === 'groupBox' ? 'rgba(185,111,80,0.18)' : n.type === 'groupCard' ? '#b96f50' : '#3E6255'
               }
               nodeStrokeWidth={0}
               maskColor="rgba(247,243,233,0.7)"

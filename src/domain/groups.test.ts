@@ -32,6 +32,9 @@ function stop(name: string, key: string, section: RouteSection, extra: Partial<S
     order_key: key,
     arrival_at: null,
     departure_at: null,
+    arrival_time_tbd: false,
+    departure_time_tbd: false,
+    schedule_tentative: false,
     notes: null,
     status: 'planned',
     version: 1,
@@ -48,6 +51,8 @@ function chain(stops: Stop[]): Leg[] {
     mode: 'unspecified',
     departure_at: null,
     arrival_at: null,
+    departure_time_tbd: false,
+    arrival_time_tbd: false,
     notes: null,
     version: 1,
   }))

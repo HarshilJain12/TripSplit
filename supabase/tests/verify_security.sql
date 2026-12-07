@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0004) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0005) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -293,6 +293,61 @@ begin
     'CHECK 60 failed: ungroup changed the stops or legs';
 
   perform public.route_assert_valid(trip);
+end;
+$$;
+
+-- ------------------------------------------------------ Phase 5: timing ----
+-- Requires migration 0005. Same pattern: throw-away users, real roles, rolled back.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob   uuid := gen_random_uuid();
+  eve   uuid := gen_random_uuid();
+  trip  uuid;
+  code  text;
+  dest  uuid;
+  leg1  uuid;
+begin
+  insert into auth.users (id, email) values
+    (alice, 'verify5-alice@example.invalid'),
+    (bob,   'verify5-bob@example.invalid'),
+    (eve,   'verify5-eve@example.invalid');
+
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  trip := public.create_trip('__verify_timing__', 'Patna', 'Manali', '2026-12-15', '2026-12-20');
+  perform public.ensure_route(trip);
+  reset role;
+  select join_code into code from public.trips where id = trip;
+  perform set_config('request.jwt.claim.sub', bob::text, true);
+  set local role authenticated;
+  perform public.join_trip(code);
+  reset role;
+
+  select id into dest from public.stops where trip_id = trip and anchor = 'destination';
+  select id into leg1 from public.legs where trip_id = trip and to_stop_id = dest;
+
+  assert (select affected from pg_temp.run_as(eve, format(
+      'update public.stops set arrival_at = ''2026-12-16T05:30:00Z'', schedule_tentative = true where id = %L', dest))) = 0,
+    'CHECK 61 failed: a non-member could change a stop schedule';
+  assert (select affected from pg_temp.run_as(bob, format(
+      'update public.stops set arrival_at = ''2026-12-16T05:30:00Z'', departure_at = ''2026-12-15T18:30:00Z'', departure_time_tbd = true, schedule_tentative = true, status = ''in_progress'' where id = %L', dest))) = 1,
+    'CHECK 62 failed: a member could not set a date-only departure, tentative flag and In progress status';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.stops set departure_at = ''2026-12-16T03:30:00Z'', departure_time_tbd = false where id = %L', dest))) ilike '%invalid_stop_times%',
+    'CHECK 63 failed: a stop departing before it arrives was accepted';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.legs set departure_at = ''2026-12-16T16:30:00Z'', arrival_at = ''2026-12-16T05:30:00Z'' where id = %L', leg1))) ilike '%invalid_leg_times%',
+    'CHECK 64 failed: a journey arriving before it departs was accepted';
+  assert (select affected from pg_temp.run_as(bob, format(
+      'update public.legs set departure_at = ''2026-12-16T16:30:00Z'', arrival_at = ''2026-12-17T05:30:00Z'' where id = %L', leg1))) = 1,
+    'CHECK 65 failed: a member could not save an overnight journey';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.stops set arrival_time_tbd = true, arrival_at = null where id = %L', dest))) ilike '%tbd_needs_value%',
+    'CHECK 66 failed: a date-only flag was accepted without a date';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.timing_in_order(%L, now(), false, now(), false)', trip))) ilike '%permission denied%',
+    'CHECK 67 failed: clients can call the internal timing helper';
 end;
 $$;
 

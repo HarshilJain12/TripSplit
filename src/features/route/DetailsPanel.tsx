@@ -7,7 +7,6 @@ import {
   checkGroupMove,
   checkMove,
   groupSectionOptions,
-  groupTimeRange,
   joinableGroups,
   joinableNeighbours,
   legHasInfo,
@@ -20,7 +19,25 @@ import {
   type TransportMode,
 } from '@/domain/route'
 import { modeLabel, SECTION_LABEL, STOP_TYPES, stopTypeLabel, SUBTYPES, subtypeLabel, TRANSPORT_MODES } from '@/domain/transport'
-import { formatZonedDayRange, fromZonedInput, toZonedInput } from '@/domain/zonedTime'
+import {
+  compareTimes,
+  formatPoint,
+  groupDateSummary,
+  fromDateTimeInputs,
+  journeyTiming,
+  legArrival,
+  legDeparture,
+  legSyncActions,
+  legTimingLabel,
+  STATUS_LABEL,
+  stayDuration,
+  stopArrival,
+  stopDeparture,
+  stopTimingLabel,
+  timingWarnings,
+  toDateTimeInputs,
+  type SyncAction,
+} from '@/domain/timing'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -29,6 +46,7 @@ import { SelectField } from '@/ui/SelectField'
 import { TextAreaField } from '@/ui/TextAreaField'
 import { TextField } from '@/ui/TextField'
 import { ModeIcon, StopIcon } from './icons'
+import { DateTimeInput, OvernightChip, WarningList, type DateTimeValue } from './ScheduleFields'
 import { useRoute } from './routeContext'
 import { groupNameSchema, notesSchema, stopNameSchema } from './schemas'
 import type { Selection } from './TravelCanvas'
@@ -107,9 +125,9 @@ type StopForm = {
   type: StopType
   subtype: string
   notes: string
-  arrival: string
-  departure: string
-  status: StopStatus
+  arrival: DateTimeValue
+  departure: DateTimeValue
+  tentative: boolean
 }
 
 function formFor(stop: Stop, tz: string): StopForm {
@@ -118,11 +136,30 @@ function formFor(stop: Stop, tz: string): StopForm {
     type: stop.node_type,
     subtype: stop.subtype ?? '',
     notes: stop.notes ?? '',
-    arrival: toZonedInput(stop.arrival_at, tz),
-    departure: toZonedInput(stop.departure_at, tz),
-    status: stop.status,
+    arrival: toDateTimeInputs(stopArrival(stop), tz),
+    departure: toDateTimeInputs(stopDeparture(stop), tz),
+    tentative: stop.schedule_tentative,
   }
 }
+
+const sameDT = (a: DateTimeValue, b: DateTimeValue) => a.date === b.date && a.time === b.time
+
+/** The stop as it would be saved from the form (for live validation, labels and warnings). */
+function draftStop(stop: Stop, form: StopForm, tz: string): Stop {
+  const a = fromDateTimeInputs(form.arrival.date, form.arrival.time, tz)
+  const d = fromDateTimeInputs(form.departure.date, form.departure.time, tz)
+  return {
+    ...stop,
+    node_type: form.type,
+    arrival_at: a.iso,
+    arrival_time_tbd: a.tbd,
+    departure_at: d.iso,
+    departure_time_tbd: d.tbd,
+    schedule_tentative: form.tentative,
+  }
+}
+
+const STATUSES: StopStatus[] = ['planned', 'in_progress', 'done', 'skipped']
 
 function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => void; onSelect: (s: Selection) => void }) {
   const route = useRoute()
@@ -141,7 +178,31 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
 
   const staleSource = stop.version !== base.version
   const set = <K extends keyof StopForm>(k: K, v: StopForm[K]) => setForm((f) => ({ ...f, [k]: v }))
-  const dirty = (Object.keys(form) as (keyof StopForm)[]).some((k) => form[k] !== base.form[k])
+  const dirty = (Object.keys(form) as (keyof StopForm)[]).some((k) =>
+    k === 'arrival' || k === 'departure' ? !sameDT(form[k], base.form[k]) : form[k] !== base.form[k],
+  )
+
+  // Live schedule checks on what the form would save.
+  const draft = draftStop(stop, form, tz)
+  const aPoint = stopArrival(draft)
+  const dPoint = stopDeparture(draft)
+  const intervalError = aPoint && dPoint && compareTimes(aPoint, dPoint, tz) > 0 ? 'Departure can’t be earlier than arrival.' : undefined
+  const duration = intervalError ? null : stayDuration(draft, tz)
+  const draftStops = model.stops.map((s) => (s.id === stop.id ? draft : s))
+  const warnings =
+    timingWarnings(
+      { stops: draftStops, stopById: new Map(draftStops.map((s) => [s.id, s])), legAfter: model.legAfter, legBefore: model.legBefore },
+      tz,
+      trip.start_date,
+      trip.end_date,
+    ).stops.get(stop.id) ?? []
+  // Explicit "take the journey's time" offers (never applied on their own).
+  const legIn = model.legBefore.get(stop.id)
+  const legOut = model.legAfter.get(stop.id)
+  const offers = [
+    ...(legIn ? legSyncActions(legIn, model.stopById.get(legIn.from_stop_id), stop, tz).filter((x) => x.kind === 'stop_arrival_from_leg') : []),
+    ...(legOut ? legSyncActions(legOut, stop, model.stopById.get(legOut.to_stop_id), tz).filter((x) => x.kind === 'stop_departure_from_leg') : []),
+  ]
 
   function reloadLatest() {
     const next = { version: stop.version, form: formFor(stop, tz) }
@@ -160,15 +221,22 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
       return
     }
     setErrors({})
+    if (intervalError) return
     // Only the columns that actually changed are sent.
     const changes: StopChanges = {}
     if (form.name.trim() !== base.form.name) changes.name = name.data
     if (form.type !== base.form.type) changes.node_type = form.type
     if (form.subtype !== base.form.subtype || form.type !== base.form.type) changes.subtype = form.subtype || null
     if (form.notes !== base.form.notes) changes.notes = form.notes.trim() || null
-    if (form.arrival !== base.form.arrival) changes.arrival_at = fromZonedInput(form.arrival, tz)
-    if (form.departure !== base.form.departure) changes.departure_at = fromZonedInput(form.departure, tz)
-    if (form.status !== base.form.status) changes.status = form.status
+    if (!sameDT(form.arrival, base.form.arrival)) {
+      changes.arrival_at = draft.arrival_at
+      changes.arrival_time_tbd = draft.arrival_time_tbd
+    }
+    if (!sameDT(form.departure, base.form.departure)) {
+      changes.departure_at = draft.departure_at
+      changes.departure_time_tbd = draft.departure_time_tbd
+    }
+    if (form.tentative !== base.form.tentative) changes.schedule_tentative = form.tentative
     if (Object.keys(changes).length === 0) return
 
     setSaving(true)
@@ -179,11 +247,6 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
       setBase((b) => ({ version: b.version + 1, form: { ...form, name: form.name.trim() } }))
     } else setMessage({ kind: 'error', text: r.error })
   }
-
-  const warnings: string[] = []
-  const a = form.arrival ? fromZonedInput(form.arrival, tz) : null
-  const d = form.departure ? fromZonedInput(form.departure, tz) : null
-  if (a && d && d < a) warnings.push('Departure is earlier than arrival. You can still save — just check the times.')
 
   const earlier = checkMove(model, stop.id, 'earlier')
   const later = checkMove(model, stop.id, 'later')
@@ -211,6 +274,29 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
         </Alert>
       )}
       {!editable && <Alert variant="info">You can view this trip but not change it.</Alert>}
+
+      <fieldset disabled={!editable || route.busy}>
+        <legend className="mb-2 text-sm font-medium">Status</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {STATUSES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={stop.status === s}
+              onClick={() => {
+                if (s !== stop.status) void act(() => route.updateStop(stop, { status: s }))
+              }}
+              className={
+                'min-h-11 rounded-md border px-2 text-sm font-medium disabled:opacity-60 ' +
+                (stop.status === s ? 'border-forest bg-forest/10 text-forest-deep' : 'border-line-strong bg-surface hover:border-forest')
+              }
+            >
+              {STATUS_LABEL[s]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-ink-muted">Saved as soon as you pick it. Nothing changes status automatically.</p>
+      </fieldset>
 
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
         <TextField label="Name" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} maxLength={120} disabled={!editable} />
@@ -241,31 +327,60 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
             ))}
           </SelectField>
         )}
-        {form.type === 'activity' && (
-          <SelectField label="Status" value={form.status} onChange={(e) => set('status', e.target.value as StopStatus)} disabled={!editable}>
-            <option value="planned">Planned</option>
-            <option value="done">Done</option>
-            <option value="skipped">Skipped</option>
-          </SelectField>
-        )}
-        <TextField
-          label="Arrival (optional)"
-          type="datetime-local"
-          value={form.arrival}
-          onChange={(e) => set('arrival', e.target.value)}
-          disabled={!editable}
-          hint={`Times are in the trip’s timezone (${tz}).`}
-        />
-        <TextField label="Departure (optional)" type="datetime-local" value={form.departure} onChange={(e) => set('departure', e.target.value)} disabled={!editable} />
-        {warnings.map((w) => (
-          <Alert key={w} variant="info">
-            {w}
-          </Alert>
-        ))}
+        <section aria-labelledby="schedule-heading" className="flex flex-col gap-3 rounded-md border border-line bg-paper-deep/40 p-3">
+          <div>
+            <h3 id="schedule-heading" className="text-base">
+              Schedule
+            </h3>
+            <p className="text-sm text-ink-muted">
+              {stopTimingLabel(draft, tz)}
+              {duration ? ` · ${duration}` : ''}
+              {form.tentative ? ' · tentative' : ''}
+            </p>
+          </div>
+          <DateTimeInput
+            label={stop.node_type === 'accommodation' || form.type === 'accommodation' ? 'Check-in / arrival' : 'Arrival'}
+            value={form.arrival}
+            onChange={(v) => set('arrival', v)}
+            disabled={!editable}
+          />
+          <DateTimeInput
+            label={stop.node_type === 'accommodation' || form.type === 'accommodation' ? 'Check-out / departure' : 'Departure'}
+            value={form.departure}
+            onChange={(v) => set('departure', v)}
+            disabled={!editable}
+            error={intervalError}
+            min={form.arrival.date || undefined}
+          />
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-5 accent-forest"
+              checked={form.tentative}
+              onChange={(e) => set('tentative', e.target.checked)}
+              disabled={!editable}
+            />
+            These timings are tentative
+          </label>
+          {offers.map((o) => (
+            <button
+              key={o.kind}
+              type="button"
+              disabled={!editable}
+              onClick={() => set(o.kind === 'stop_arrival_from_leg' ? 'arrival' : 'departure', toDateTimeInputs(o.value, tz))}
+              className="min-h-11 rounded-md border border-forest/40 px-3 text-left text-sm font-semibold text-forest hover:bg-forest/10 disabled:opacity-50"
+            >
+              {o.kind === 'stop_arrival_from_leg' ? 'Use the arriving journey’s time' : 'Use the leaving journey’s time'} (
+              {formatPoint(o.value, tz)}) — then save
+            </button>
+          ))}
+          <WarningList warnings={warnings} />
+          <p className="text-xs text-ink-muted">Dates and times are in the trip’s timezone ({tz}).</p>
+        </section>
         <TextAreaField label="Notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} error={errors.notes} maxLength={2000} disabled={!editable} />
         {message && <Alert variant={message.kind}>{message.text}</Alert>}
         {editable && (
-          <Button type="submit" loading={saving} disabled={!dirty || route.busy}>
+          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError}>
             Save changes
           </Button>
         )}
@@ -512,7 +627,7 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
   const model = route.model!
   const editable = route.canEdit
   const stops = model.groupStops.get(group.id) ?? []
-  const range = groupTimeRange(stops)
+  const dates = groupDateSummary(stops, trip.timezone, trip.start_date)
 
   const [base, setBase] = useState(() => ({ version: group.version, name: group.name, notes: group.notes ?? '' }))
   const [name, setName] = useState(base.name)
@@ -574,7 +689,7 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
       {!editable && <Alert variant="info">You can view this trip but not change it.</Alert>}
       <p className="text-sm text-ink-muted">
         {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · {SECTION_LABEL[section].title}
-        {range ? ` · ${formatZonedDayRange(range.start, range.end, trip.timezone)}` : ''}
+        {dates ? ` · ${dates}` : ''}
       </p>
 
       <Button type="button" variant="secondary" onClick={() => onToggle(!collapsed)}>
@@ -728,28 +843,55 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
 function LegDetails({ leg }: { leg: Leg }) {
   const route = useRoute()
   const { trip } = useTripWorkspace()
+  const model = route.model!
   const tz = trip.timezone
   const editable = route.canEdit
+  const from = model.stopById.get(leg.from_stop_id)
+  const to = model.stopById.get(leg.to_stop_id)
 
-  const [base, setBase] = useState(() => ({
-    version: leg.version,
-    notes: leg.notes ?? '',
-    dep: toZonedInput(leg.departure_at, tz),
-    arr: toZonedInput(leg.arrival_at, tz),
-  }))
+  const formOf = (l: Leg) => ({
+    version: l.version,
+    notes: l.notes ?? '',
+    dep: toDateTimeInputs(legDeparture(l), tz),
+    arr: toDateTimeInputs(legArrival(l), tz),
+  })
+  const [base, setBase] = useState(() => formOf(leg))
   const [notes, setNotes] = useState(base.notes)
-  const [dep, setDep] = useState(base.dep)
-  const [arr, setArr] = useState(base.arr)
+  const [dep, setDep] = useState<DateTimeValue>(base.dep)
+  const [arr, setArr] = useState<DateTimeValue>(base.arr)
   const [notesError, setNotesError] = useState<string | undefined>()
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
   // `base.version` is the row version our unsaved notes/times were typed against.
   const stale = leg.version !== base.version
-  const dirty = notes !== base.notes || dep !== base.dep || arr !== base.arr
+  const dirty = notes !== base.notes || !sameDT(dep, base.dep) || !sameDT(arr, base.arr)
+
+  // Live checks on what the form would save.
+  const d = fromDateTimeInputs(dep.date, dep.time, tz)
+  const a = fromDateTimeInputs(arr.date, arr.time, tz)
+  const draft: Leg = { ...leg, departure_at: d.iso, departure_time_tbd: d.tbd, arrival_at: a.iso, arrival_time_tbd: a.tbd }
+  const dPoint = legDeparture(draft)
+  const aPoint = legArrival(draft)
+  const intervalError = dPoint && aPoint && compareTimes(dPoint, aPoint, tz) > 0 ? 'Arrival can’t be earlier than departure.' : undefined
+  const journey = journeyTiming(draft, tz)
+  const warnings =
+    timingWarnings(
+      {
+        stops: model.stops,
+        stopById: model.stopById,
+        legBefore: model.legBefore,
+        legAfter: new Map([...model.legAfter].map(([k, l]) => [k, l.id === leg.id ? draft : l])),
+      },
+      tz,
+      trip.start_date,
+      trip.end_date,
+    ).legs.get(leg.id) ?? []
+  // Stop -> journey offers fill this form; journey -> stop offers write that stop when clicked.
+  const offers = legSyncActions(draft, from, to, tz)
 
   function reloadLatest() {
-    const next = { version: leg.version, notes: leg.notes ?? '', dep: toZonedInput(leg.departure_at, tz), arr: toZonedInput(leg.arrival_at, tz) }
+    const next = formOf(leg)
     setBase(next)
     setNotes(next.notes)
     setDep(next.dep)
@@ -767,6 +909,21 @@ function LegDetails({ leg }: { leg: Leg }) {
     else if (inSync) setBase((b) => ({ ...b, version: b.version + 1 }))
   }
 
+  async function applyOffer(o: SyncAction) {
+    setMessage(null)
+    if (o.kind === 'leg_departure_from_stop') return setDep(toDateTimeInputs(o.value, tz))
+    if (o.kind === 'leg_arrival_from_stop') return setArr(toDateTimeInputs(o.value, tz))
+    // Writing a neighbouring stop: an explicit click, version-guarded like any stop edit.
+    const target = model.stopById.get(o.stopId)
+    if (!target) return
+    const changes: StopChanges =
+      o.kind === 'stop_departure_from_leg'
+        ? { departure_at: o.value.iso, departure_time_tbd: o.value.tbd }
+        : { arrival_at: o.value.iso, arrival_time_tbd: o.value.tbd }
+    const r = await route.updateStop(target, changes)
+    setMessage(r.ok ? { kind: 'success', text: `${target.name} updated.` } : { kind: 'error', text: r.error })
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
     const parsed = notesSchema.safeParse(notes)
@@ -775,10 +932,17 @@ function LegDetails({ leg }: { leg: Leg }) {
       return
     }
     setNotesError(undefined)
+    if (intervalError) return
     const changes: LegChanges = {}
     if (notes !== base.notes) changes.notes = notes.trim() || null
-    if (dep !== base.dep) changes.departure_at = fromZonedInput(dep, tz)
-    if (arr !== base.arr) changes.arrival_at = fromZonedInput(arr, tz)
+    if (!sameDT(dep, base.dep)) {
+      changes.departure_at = d.iso
+      changes.departure_time_tbd = d.tbd
+    }
+    if (!sameDT(arr, base.arr)) {
+      changes.arrival_at = a.iso
+      changes.arrival_time_tbd = a.tbd
+    }
     setSaving(true)
     const r = await route.updateLeg({ ...leg, version: base.version }, changes)
     setSaving(false)
@@ -826,12 +990,55 @@ function LegDetails({ leg }: { leg: Leg }) {
         </Alert>
       )}
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
-        <TextField label="Departs (optional)" type="datetime-local" value={dep} onChange={(e) => setDep(e.target.value)} disabled={!editable} hint={`Times are in the trip’s timezone (${tz}).`} />
-        <TextField label="Arrives (optional)" type="datetime-local" value={arr} onChange={(e) => setArr(e.target.value)} disabled={!editable} />
-        <TextAreaField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} error={notesError} maxLength={2000} disabled={!editable} placeholder="Booking reference, platform, pickup point…" />
+        <section aria-labelledby="journey-heading" className="flex flex-col gap-3 rounded-md border border-line bg-paper-deep/40 p-3">
+          <div>
+            <h3 id="journey-heading" className="text-base">
+              Journey times
+            </h3>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+              <span>{legTimingLabel(draft, tz) ?? 'No times yet'}</span>
+              {journey.overnight && <OvernightChip days={journey.daysLater} />}
+            </p>
+          </div>
+          <DateTimeInput label="Departs" value={dep} onChange={setDep} disabled={!editable} />
+          <DateTimeInput label="Arrives" value={arr} onChange={setArr} disabled={!editable} error={intervalError} min={dep.date || undefined} />
+          {journey.overnight && (
+            <p className="text-sm text-ink-muted">
+              One journey across {journey.daysLater === 1 ? 'midnight' : `${journey.daysLater} midnights`}. It stays a single connection — no stop is added at midnight.
+            </p>
+          )}
+          {offers.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Line up with the stops</p>
+              {offers.map((o) => (
+                <button
+                  key={o.kind}
+                  type="button"
+                  disabled={!editable || route.busy}
+                  onClick={() => void applyOffer(o)}
+                  className="min-h-11 rounded-md border border-forest/40 px-3 text-left text-sm font-semibold text-forest hover:bg-forest/10 disabled:opacity-50"
+                >
+                  {o.label}
+                  {o.kind.startsWith('leg_') ? ' — then save' : ''}
+                </button>
+              ))}
+            </div>
+          )}
+          <WarningList warnings={warnings} />
+          <p className="text-xs text-ink-muted">Dates and times are in the trip’s timezone ({tz}). Leave a time empty if it isn’t known yet.</p>
+        </section>
+        <TextAreaField
+          label="Booking notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          error={notesError}
+          maxLength={2000}
+          disabled={!editable}
+          placeholder="Booking reference, platform, pickup point…"
+        />
         {message && <Alert variant={message.kind}>{message.text}</Alert>}
         {editable && (
-          <Button type="submit" loading={saving} disabled={!dirty || route.busy}>
+          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError}>
             Save notes and times
           </Button>
         )}

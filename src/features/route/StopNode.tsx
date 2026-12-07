@@ -1,12 +1,21 @@
 import { memo } from 'react'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
-import { MoreHorizontal } from 'lucide-react'
+import { AlertTriangle, MoreHorizontal } from 'lucide-react'
 import type { Stop, StopType } from '@/domain/route'
+import { STATUS_LABEL } from '@/domain/timing'
 import { stopTypeLabel, subtypeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
 import { StopIcon } from './icons'
 
-export type StopNodeData = { stop: Stop; timeText: string | null }
+export type StopNodeData = {
+  stop: Stop
+  /** "16 Dec · 11 AM–3 PM", "16 Dec · Time TBD", "Unscheduled" … (trip timezone) */
+  timeText: string
+  /** "4h stay", "2 nights" — null when unknown. */
+  durationText: string | null
+  /** Non-blocking schedule warnings for this stop. */
+  warnings: string[]
+}
 export type StopFlowNode = Node<StopNodeData, 'stop'>
 
 const ANCHOR_LABEL = { origin: 'Start', destination: 'Main destination', return: 'Return' } as const
@@ -22,7 +31,9 @@ const CATEGORY: Record<StopType, { bar: string; chip: string; eyebrow: string }>
 const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1, minWidth: 0, minHeight: 0 }
 
 function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
-  const { stop, timeText } = data
+  const { stop, timeText, durationText, warnings } = data
+  const unscheduled = !stop.arrival_at && !stop.departure_at
+  const second = [durationText, stop.schedule_tentative ? 'Tentative' : null].filter(Boolean).join(' · ')
   const { onSelectStop } = useCanvasActions()
   const c = CATEGORY[stop.node_type]
   const kind = subtypeLabel(stop.node_type, stop.subtype) ?? stopTypeLabel(stop.node_type)
@@ -64,13 +75,26 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
           </p>
         </div>
       </div>
-      {/* Footer: timing today; room for participants / spend / status indicators in later phases. */}
-      <div className="mt-auto flex min-h-4 items-center gap-1.5 pl-9" data-slot="indicators">
-        {timeText && <p className="truncate text-[0.6875rem] font-medium text-ink-muted">{timeText}</p>}
+      {/* Footer: planned timing (trip timezone); room for participants / spend indicators in later phases. */}
+      <div className="mt-auto flex min-w-0 flex-col pl-0.5" data-slot="indicators" title={warnings.length ? warnings.join('\n') : timeText}>
+        <p className={'truncate text-[0.6875rem] leading-snug ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</p>
+        {(second || warnings.length > 0) && (
+          <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug text-ink-muted">
+            {warnings.length > 0 && (
+              <AlertTriangle className="size-3 shrink-0 text-mustard-deep" aria-label={`${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}`} />
+            )}
+            <span className={'truncate ' + (stop.schedule_tentative ? 'italic' : '')}>{second || 'Check the schedule'}</span>
+          </p>
+        )}
       </div>
       {stop.status !== 'planned' && (
-        <span className="absolute -right-1.5 -top-2 rounded-sm bg-mustard px-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-ink">
-          {stop.status}
+        <span
+          className={
+            'absolute -right-1.5 -top-2 rounded-sm px-1.5 text-[0.625rem] font-bold uppercase tracking-wide ' +
+            (stop.status === 'done' ? 'bg-forest text-paper' : stop.status === 'in_progress' ? 'bg-mustard text-ink' : 'bg-line-strong text-ink')
+          }
+        >
+          {STATUS_LABEL[stop.status]}
         </span>
       )}
       <button
