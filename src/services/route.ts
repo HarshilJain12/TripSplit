@@ -1,11 +1,9 @@
 import { supabase } from '@/lib/supabase'
 import { failWith, TripServiceError } from '@/features/trips/messages'
 import type {
-  Leg,
   LocationGroup,
   RouteSection,
   RouteSnapshot,
-  Stop,
   StopStatus,
   StopType,
   TransportMode,
@@ -15,8 +13,8 @@ import type {
  * Data access for the itinerary. Three kinds of writes, by design:
  *  - structural (insert / delete / move / section): RPCs that take the revision
  *    the user was looking at and are rejected if it is stale;
- *  - field edits: UPDATE of only the changed columns, guarded by the row's
- *    `version` (0 rows updated = someone else changed it first);
+ *  - field edits: only the changed columns, each checked against the value the
+ *    user started from (update_stop_fields / update_leg_fields, Phase 6);
  *  - layout: one batched RPC per drag end.
  */
 
@@ -217,37 +215,70 @@ export type LegChanges = {
   arrival_time_tbd?: boolean
 }
 
-/** Updates only the given columns. Throws a conflict error if the row changed or vanished. */
-export async function updateStop(stop: Pick<Stop, 'id' | 'version'>, changes: StopChanges): Promise<void> {
-  const { data, error } = await supabase
-    .from('stops')
-    .update(changes)
-    .eq('id', stop.id)
-    .eq('version', stop.version)
-    .select('id')
-  if (error) failWith(error)
-  if (!data || data.length === 0) {
-    throw new TripServiceError(
-      'This stop was changed by someone else while you were editing it. The latest version has been loaded — please redo your change.',
-      true,
-    )
-  }
+const FIELD_LABEL: Record<string, string> = {
+  name: 'name',
+  node_type: 'category',
+  subtype: 'kind',
+  notes: 'notes',
+  arrival_at: 'arrival',
+  arrival_time_tbd: 'arrival',
+  departure_at: 'departure',
+  departure_time_tbd: 'departure',
+  schedule_tentative: 'tentative mark',
+  status: 'status',
+  mode: 'travel mode',
 }
 
-export async function updateLeg(leg: Pick<Leg, 'id' | 'version'>, changes: LegChanges): Promise<void> {
-  const { data, error } = await supabase
-    .from('legs')
-    .update(changes)
-    .eq('id', leg.id)
-    .eq('version', leg.version)
-    .select('id')
+function conflictError(kind: 'stop' | 'connection', fields: string[]): TripServiceError {
+  const names = [...new Set(fields.map((f) => FIELD_LABEL[f] ?? f))]
+  return new TripServiceError(
+    `Someone else changed the ${names.join(' and ')} of this ${kind} while you were editing it, so nothing was saved. The latest version has been loaded — choose whose value to keep and save again.`,
+    true,
+  )
+}
+
+/**
+ * Field-level optimistic concurrency (migration 0006). Sends ONLY the changed
+ * columns plus the value each had when the user started editing (`expected`).
+ * If another member changed one of those same columns meanwhile, nothing is
+ * written and a conflict error is thrown; changes to OTHER columns of the row
+ * never block this save, so independent edits by two people both survive.
+ */
+export async function updateStop(stopId: string, changes: StopChanges, expected: StopChanges): Promise<void> {
+  if (Object.keys(changes).length === 0) return
+  const { data, error } = await supabase.rpc('update_stop_fields', { p_stop_id: stopId, p_changes: changes, p_expected: expected })
   if (error) failWith(error)
-  if (!data || data.length === 0) {
-    throw new TripServiceError(
-      'This connection was changed by someone else while you were editing it. The latest version has been loaded — please redo your change.',
-      true,
-    )
-  }
+  if (data.status === 'conflict') throw conflictError('stop', data.fields)
+}
+
+export async function updateLeg(legId: string, changes: LegChanges, expected: LegChanges): Promise<void> {
+  if (Object.keys(changes).length === 0) return
+  const { data, error } = await supabase.rpc('update_leg_fields', { p_leg_id: legId, p_changes: changes, p_expected: expected })
+  if (error) failWith(error)
+  if (data.status === 'conflict') throw conflictError('connection', data.fields)
+}
+
+/** The current values of exactly the columns being changed — the usual `expected` for a one-tap edit. */
+export function currentValues<T extends object, C extends object>(row: T, changes: C): C {
+  const out: Record<string, unknown> = {}
+  for (const k of Object.keys(changes)) out[k] = (row as Record<string, unknown>)[k] ?? null
+  return out as C
+}
+
+/**
+ * Participants of a stop or journey. `add` / `remove` are applied to the
+ * current list on the server, so two people ticking different names at once
+ * both win. Switching to 'all' clears the explicit list.
+ */
+export async function setParticipants(
+  kind: 'stop' | 'leg',
+  id: string,
+  mode: 'all' | 'selected',
+  add: string[] = [],
+  remove: string[] = [],
+): Promise<void> {
+  const { error } = await supabase.rpc('set_participants', { p_kind: kind, p_id: id, p_mode: mode, p_add: add, p_remove: remove })
+  if (error) failWith(error)
 }
 
 /** Saves canvas offsets (visual only). Called once per drag end, never per frame. */

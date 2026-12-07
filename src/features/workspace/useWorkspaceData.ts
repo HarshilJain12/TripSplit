@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { trackChannel } from '@/lib/syncStatus'
 import { getTripWorkspace, type TripWorkspaceData } from '@/services/trips'
 import { errorText } from '@/hooks/useAsyncData'
 
@@ -53,20 +54,24 @@ export function useWorkspaceData(tripId: string) {
       timer = window.setTimeout(() => void reload(), 250)
     }
 
+    const tracked = trackChannel(`workspace:${tripId}`, soon)
     const channel = supabase
       .channel(`trip-workspace:${tripId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, soon)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, soon)
-      .subscribe()
+      .subscribe(tracked.onStatus)
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') soon()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', soon)
 
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', soon)
+      tracked.dispose()
       void supabase.removeChannel(channel)
     }
   }, [tripId, reload])

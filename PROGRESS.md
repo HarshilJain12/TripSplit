@@ -1,10 +1,25 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~01:05 IST by Claude Code (end of Phase 5)._
+_Last updated: 2026-12-08 ~02:15 IST by Claude Code (end of Phase 6, committed locally, **not pushed**)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
+- **Phase 6 (collaboration, member participation, real-time sync) is implemented and verified** locally (typecheck, lint, **249 tests**, build) **and against the hosted Supabase project** (migrations **0006 and 0007 applied by the owner**, `verify_security.sql` passed after 0006 (owner-run); **25/25 live API checks**; two-session browser run; 390 px mobile). See §4d and §7d. **Committed locally, not pushed** (owner approval needed). The hosted DB already has 0006 + 0007, so pushing is safe in the migration-before-code order.
+- ⚠️ **Incident (fixed):** applying 0006 added a second `trip_members → profiles` foreign key (`participation_set_by`), which made the client's `profiles(display_name)` embed ambiguous in PostgREST (`PGRST201`), so **no trip could be opened on the live site** from ~01:40 until the owner applied hotfix **0007** at ~02:00 IST (it drops that FK). Confirmed afterwards: the Phase 5 query returns 200 again and the deployed site opens trips. The Phase 6 client now names the relationship (`profiles!user_id`), and a DB test + `verify_security` CHECK 84 guard against a repeat. The PGlite tests could not catch this: they don't go through PostgREST.
+
+### What works in Phase 6 (verified — see §7d)
+- **Members page**: summary tiles (Members / Travelling now / Joining later / Have left), per-member card with initials, Admin/Member label, status chip (*Travel dates not set*, *Joins later*, *Travelling*, *Left the trip* — text, not colour only), "Joined the workspace" date, and "Travels with the group: From 8 Dec · 10 AM at Hotel Check-in / Until 11 Dec · 8 AM at Mall Road Bus Stand"; an unconfirmed default says "— default (trip start), not yet confirmed". Read-only workspace access is labelled separately ("Read-only (no longer editing)").
+- **Admin travel-dates editor** (dialog): joining stop (optional) with a one-click "Use the stop's arrival: …" suggestion (never copied automatically), required date + time, "From the start of the trip", "Joined just now" (ongoing trips); "Leaves before the trip ends" with leaving stop, "Use the stop's departure", "Left just now", and the note that leavers keep access, expenses, balance and settlement. Validation (leave after join); "Confirm early departure" wording. Saved with the expected old window (concurrent admin edits → conflict message).
+- **Role change** with confirmation (Make admin / Make member); the database keeps at least one admin.
+- **Trip lifecycle card** (Members and Settings): admins "Start the trip" (confirmation) → *Ongoing*, `started_at` recorded and shown ("On the road since 8 Dec · 1:53 AM"). No Close button yet (Phase 8).
+- **Who's taking part** on every stop and journey (details panel, any active member): "Everyone travelling then" (follows travel dates) vs "Only selected people" (fixed list; new members are not added), checkbox list with initials and reasons ("Joins the group 9 Dec · 12 PM", "Left the group …", "Joins or leaves during this day", "Leaves during this journey — check", "Outside their travel dates — only an admin can add them"), "Select everyone travelling then", "Clear", search when > 8 members, tentative note for undated items. Each tick saves at once and merges with other people's ticks.
+- **Indicators**: canvas cards and Timeline stops show initials + "3/4" (+ checklist icon when the list is explicit, italic when tentative); journey chips/Timeline connections show the count only when not everyone travels; group panel "Taking part: Mixed · 2–4 of 4 per stop". Full sentence in the accessible name/tooltip.
+- **Field-level conflicts**: stop/leg edits send only the changed fields + the value each had when editing began. Different fields edited by two people both survive; the same field edited by both shows "Someone else changed the name of this stop" with **Use their version** / **Keep mine (overwrite on save)**, and Save is disabled until resolved. Untouched fields update live inside an open form.
+- **Sync status** in the header: Synced / Saving… / Connecting… / Reconnecting… / Connection interrupted (offline) / Couldn't save (10 s notice), announced politely; a channel that comes back or the browser going online triggers a re-read.
+- **Deleted while open**: "This stop was deleted by another member. Any unsaved edits to it couldn't be kept." (+ journey / group variants) with a Close button.
+
+### What works in Phase 5 (verified — see §7c)
 - **Phase 5 (timing, dynamic day partitions, chronological planning) is implemented and verified** locally (typecheck, lint, **209 tests**, build) **and against the hosted Supabase project** (migration **0005 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 11 live API checks; two-session browser run incl. a mobile Timeline edit). See §4c and §7c. **Pushed (68b614c) and live on Vercel** since 2026-12-08 ~01:20 IST (migration 0005 was applied on the hosted DB first).
 
 ### What works in Phase 5 (verified — see §7c)
@@ -45,14 +60,14 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - **Workspace** (`/trip/:tripId/...`): one shared shell; Canvas (default), Timeline, Expenses, Members, Analysis are child routes, plus `/settings`. Compact header (name, route, dates, status, member count, Invite, admin-only Settings gear, account/log out, back to My trips). Tabs under the header on desktop; fixed bottom tab bar on phones.
 - _(Phase 2's static canvas skeleton was replaced by the Phase 3 canvas.)_
 - **Invitations**: Invite dialog (link, join code, Copy buttons, "doesn't expire" note). Admins can turn joining off/on and replace the code (revocation). `/join/:code` shows a minimal preview (host, name, route, dates, member count, status) and an explicit **Join this trip** button; handles invalid/replaced/disabled codes, already-member, completed trip, network errors, repeat clicks. Signed-out visitors go to `/login?next=/join/CODE` (or sign-up) and resume after authenticating. "Join trip" on My Trips accepts a bare code (any case, with/without hyphen) or a pasted invite link.
-- **Members view**: avatar initials, name, Admin/Member, "Joined the workspace" date, participation text ("Travelling from …", default = join time per PROJECT_PLAN §13), real active count. No participation editing (Phase 6).
+- **Members view**: _(rebuilt in Phase 6 — see above; the default participation start for a **planning** trip is now the trip start, for an ongoing trip the join time)._
 - **Settings**: admins edit name, origin, destination, return, dates (only changed columns are sent, with a version check against lost updates). Members and completed trips see a read-only view. Currency is displayed but **not editable** (see decisions).
 - **Live updates**: a per-trip Realtime channel (`trips` row + `trip_members` rows for that trip only) plus refetch on tab focus. Verified between two sessions (member count, trip rename and settings edits appeared in the other session with no reload).
 
 ### What is NOT verified / not done
 - **Clipboard success path**: the in-app browser pane blocks clipboard writes, so only the "text is selected — press Ctrl+C" fallback was seen. Copy-to-clipboard in a normal Chrome/Edge tab is **untested**.
 - Only one browser engine (the app's built-in Chromium) was used; no Firefox/Safari run.
-- Realtime **reconnect** behaviour (network drop → resubscribe → refetch) was not tested; only live delivery and tab-focus refetch.
+- Realtime **reconnect** after a real network drop was not tested. Phase 6 added channel-status tracking + refetch on resubscribe/online; only the browser offline/online events were simulated (indicator: Connection interrupted → Synced).
 - Hosted `supabase/tests/verify_security.sql` (checks 1–60, incl. Phase 4 checks 48–60) was **run by the owner after applying 0004 and passed** (owner's report, 2026-12-07 ~23:25 IST; I did not see the output myself).
 - Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
 - Deployed to Vercel (see §1); clipboard copy and real-device touch on the live URL still untested.
@@ -71,7 +86,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
-| 6 Collaboration, roles, participation | ⏳ |
+| 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; committed locally, **not pushed**) |
 | 7 Expense engine & estimates | ⏳ |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
 | 9 Responsive & journal styling polish | ⏳ |
@@ -86,7 +101,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001–0005 applied**; `verify_security.sql` passed after 0005 (owner-run, 2026-12-08 ~00:40 IST); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
+| Supabase project | ✅ migrations **0001–0007 applied** (0006 + 0007 on 2026-12-08 ~01:40 / ~02:00 IST); `verify_security.sql` passed after 0006 (owner-run; CHECK 84 for 0007 was added afterwards and runs in PGlite); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
 | Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
@@ -186,6 +201,29 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **Overnight / multi-day handling.** A journey is always one leg row regardless of how many midnights it crosses. `journeyTiming` derives the duration (only when both ends are exact), `overnight` and `daysLater` (calendar-day difference in the trip zone); the canvas chip shows "🌙 13h" / "+1d", the Timeline "10 PM → 11 AM (+1) · 13h · Overnight". No artificial midnight stop, no split leg; the next day's separator appears before the arrival stop. Hotel stays count **nights by calendar date**; outings after a check-in are not flagged as overlapping the stay.
 
+## 4d. Implemented in Phase 6
+
+**New dependency (dev only, declared in README):** `fast-check` 4.x — property tests (AGENTS.md §5 names it). Used for the eligibility boundary rule and order independence.
+
+**Migrations** (forward-only; reference in `docs/DATABASE.md` → "Migration 0006" / "0007"):
+- `0006_participation.sql`: `trips.started_at`; `trip_members.join_stop_id`, `leave_stop_id` (composite FKs to stops of the same trip), `participation_set_by`, `participation_set_at`; BEFORE INSERT trigger `trip_members_default_participation` (planning trip → `participates_from` = `start_date` 00:00 in the trip timezone; ongoing → the join moment) + a backfill of untouched defaults on planning trips; `stops/legs.participant_mode` (`all`|`selected`) + `participant_ids uuid[]` (only when `selected`; trigger `check_participant_ids` → `invalid_participants` for non-members/duplicates). RPCs: `set_participation` (admin only; expected old window → `participation_conflict`; `invalid_participation`; never touches role/status), `set_participants(kind, id, mode, add[], remove[])` (any route editor; add/remove merged under a row lock; adding someone whose window doesn't overlap the item is admin-only → `participant_outside_dates`; no revision bump), `start_trip` (admin, planning → ongoing, `started_at` once), `set_trip_status` (now also sets `started_at` once), `update_stop_fields` / `update_leg_fields(id, changes, expected)` (field-level compare; returns `{status:'saved'}` or `{status:'conflict', fields}`; `invalid_fields` for anything not allowed). No new tables, no publication change.
+- `0007_member_embed_fix.sql`: drops `trip_members_participation_set_by_fkey` (see the incident in §1).
+
+**Code**
+- Pure/tested: `src/domain/eligibility.ts` (new) — `inWindow`, `timeStatus`, `stopReference`/`legReference`, spans, `itemParticipation`/`stopParticipation`/`legParticipation`, `groupParticipationSummary`, **`suggestParticipants`** (the Phase 7 interface), `presenceStatus`, `presenceSummary`. Tests `eligibility.test.ts` (23, incl. 2 fast-check properties and the full Manali scenario).
+- Data: `src/services/trips.ts` (`setParticipation`, `setMemberRole`, `startTrip`; members select names `profiles!user_id`), `src/services/route.ts` (`updateStop`/`updateLeg` via the field RPCs, `currentValues`, `setParticipants`), types, messages.
+- UI: `src/features/route/{ParticipantSelector,PeopleBadge}.tsx`, `participants.ts` (`useParticipationWindows`, `useRoutePeople`, `peopleSummary`), `useFieldDraft.ts` (per-field drafts + conflicts), `DetailsPanel.tsx` (field drafts, conflict notice, selectors, deleted-item message), `TravelCanvas`/`StopNode`/`LegEdge` (indicators), `src/features/workspace/{TripLifecycle,SyncIndicator}.tsx`, `members/ParticipationDialog.tsx`, `views/MembersView.tsx` (rewritten), `SettingsView`/`TimelineView`/`WorkspaceHeader`; `src/lib/syncStatus.ts` (new store); `src/lib/format.ts` (`initialsOf` skips "(demo)"-style words).
+- DB tests: `tests/db/participation.test.ts` (17), rls.test.ts default assertions updated, `verify_security.sql` checks 68–84.
+- Screenshots: `docs/screenshots/phase6-*.jpg`.
+
+**Participation model.** *Workspace membership* = `trip_members.status` (`active` edits, `left` read-only) and role. *Physical participation* = `[participates_from, participates_until)` in absolute time (open end allowed), set only by admins; leaving early never changes status or role, so an admin who leaves early stays admin. **Boundary rule:** a member takes part in something happening at instant `t` iff `participates_from <= t < participates_until`. Reference instant: stop = arrival (else departure), journey = departure (else arrival). A **date-only** reference counts only if the whole local day is inside the window (else "joins or leaves during this day", never auto-included). An **undated** item is tentative: in "everyone" mode everyone is listed. Explicit lists (`selected`) are stored member ids and never change when people join; a stored person later outside their dates is flagged, not removed. Group summaries are derived from their stops ("Mixed" when they differ).
+
+**Defaults.** Planning trip: start of the planned first day (trip timezone); ongoing trip: the join moment (never backdated). Marked "default, not yet confirmed" until an admin saves dates.
+
+**Conflict strategy.** Ordinary stop/leg field edits = field-level compare-and-set in one RPC (independent fields merge, same field → explicit conflict). Participant ticks = server-side add/remove sets (concurrent ticks merge). Structural edits = revision-guarded RPCs (unchanged). Travel dates = expected-old-window guard. Groups (name/notes) and Settings remain **row-version** guarded (a concurrent change to another field of the same row is still a conflict there).
+
+**For Phase 7 (expenses).** `suggestParticipants({members, at, tz, context})` returns `{eligible, excluded:[{memberId, reason}], suggested}`; when a stop/leg context with an explicit list is given, it suggests that list. It only *suggests*: the expense's stored allocations are the truth and later window edits must never rewrite them. An **advance expense** (booked before the trip, e.g. tickets) must pass the moment the thing is *used* (the stop/journey time), not the payment time — or the user picks beneficiaries explicitly.
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -235,6 +273,14 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-08 | **Phase 5:** leg ↔ stop times are never synced automatically; explicit buttons in both panels (fill-the-form or write-the-other-row). | Decided |
 | 2026-12-08 | **Phase 5:** activities after an accommodation stop may start before its check-out (a stay contains outings), so they are not "overlap" warnings. | Decided |
 | 2026-12-08 | **Phase 5:** the Timeline opens the same `DetailsPanel`/`InsertStopDialog` as the canvas (drawer / bottom sheet); reordering stays a canvas/panel action. | Decided |
+| 2026-12-08 | **Phase 6:** `trip_members.status` stays the *workspace access* flag; physically leaving = `participates_until` only. Leavers keep full access, role and (later) balances. No "revoke access" UI in V1. | Decided |
+| 2026-12-08 | **Phase 6 deviation from PROJECT_PLAN §12:** members can **not** set their own leave time (no self-leave); only admins change official travel dates, as the Phase 6 brief requires. | Decided (owner brief) |
+| 2026-12-08 | **Phase 6:** planning-trip default start = planned trip start (00:00 trip timezone), ongoing = join moment; defaults are labelled until an admin confirms. Supersedes the Phase 2 "default = join time" for planning trips (existing untouched planning defaults were backfilled by 0006). | Decided (owner brief) |
+| 2026-12-08 | **Phase 6:** boundary rule `from <= t < until`; date-only references need the whole local day covered; undated items are tentative. Mirrored exactly in SQL (`participation_item_span`) and `domain/eligibility.ts`. | Decided |
+| 2026-12-08 | **Phase 6:** participants stored as `participant_mode` + `participant_ids uuid[]` on stops/legs (not a join table): one row = one realtime event, and the add/remove RPC merges concurrent ticks. Any active member can choose participants (collaborative); including someone outside their dates is admin-only. | Decided |
+| 2026-12-08 | **Phase 6:** stop/leg field edits moved from row-version checks to field-level RPCs so independent edits both survive (brief §19). Groups/Settings keep row versions (documented limitation). | Decided |
+| 2026-12-08 | **Phase 6:** Start Trip only; Close/Reopen stay DB-only until the report/settlement exist (Phase 8). Presence/cursors not built (optional in the brief). | Decided |
+| 2026-12-08 | **Phase 6 hotfix 0007:** no FK on `participation_set_by` (audit column only), so `trip_members` has exactly one relationship to `profiles` for PostgREST; the client also names it. Rule for future migrations: never add a second FK between two tables the client embeds. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
@@ -269,7 +315,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Phase 6 added `__live_test__ participation checks`, `__live_test__ Manali Diaries` (Phase 6 demo, ongoing, 4 members) and `__live_test__ start-trip UI check` with accounts `…-p6-aman/riya/karan/neha/eve-*`; Phase 6 adds no tables either (participant lists are columns on stops/legs), so the SQL is still complete. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -332,9 +378,32 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Mobile 375×812 | ✅ no horizontal overflow on the Timeline; time column + cards fit; bottom-sheet panel 75 % height with date/time inputs side by side |
 | Not verified | ⚠️ signed-in use of the live Vercel URL (Phase 5 deployed; only the signed-out page and the deployed bundle contents were checked); real touch devices; screen reader; non-Chromium browsers (`<button>` inside the Timeline group `<summary>` checked in Chromium only); DST timezones in the UI (unit-tested only for Asia/Kolkata + the existing DST test in `zonedTime.test.ts`) |
 
+## 7d. Phase 6 test results (2026-12-08 ~01:30–02:15 IST, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npx eslint .` | ✅ 0 errors |
+| `npm test` | ✅ 13 files, **249 tests** (133 DB incl. **17** `participation.test.ts` + `verify_security.sql` checks 1–84 in PGlite; 116 unit incl. **23** `eligibility.test.ts` with fast-check properties) |
+| `npm run build` | ✅ |
+| Hosted `verify_security.sql` (owner, after 0006) | ✅ passed (owner's report). CHECK 84 (0007) added later — verified in PGlite only. |
+| **Hosted live API run, 5 accounts, 25 checks** | ✅ **25/25**: planning default = trip start; member can't set travel dates / write the columns; reversed window rejected; admin late-join + early-leave with joining stop, `participation_set_by` set; leaver keeps access + role; stale window → `participation_conflict`; **different fields from the same base both saved**; same field → `conflict`, nothing written; `order_key` → `invalid_fields`; **two parallel ticks from two members both kept**; explicit list unchanged when a new member joins; member adding someone outside their dates → `participant_outside_dates`, admin override OK; outsider can't change participants / reads no members; member can't start; admin starts (`started_at`); ongoing joiner defaults to join time; start twice refused; completed trip refuses participant + travel-date changes; reopen keeps `started_at`; demo seeded (13 stops, chain valid). _First run: 9 FAILs caused by my script (PowerShell variables are case-insensitive, so `$r` = route overwrote `$R` = Riya's account; and P13 used an undated leg, where the overlap rule correctly allows it). Fixed the script; the rerun was clean._ |
+| **Demo "Manali Diaries"** (Day 1 = 7 Dec, ongoing; Aman admin, Riya, Karan 8 Dec 10:00 → 11 Dec 08:00, Neha from 9 Dec 12:00; paragliding without Riya, set by Karan) | ✅ canvas/Timeline counts: Day 1 + Delhi station 07:00 = 2/4; Hotel Check-in at exactly 10:00 = 3/4 (boundary inclusive); Manali 11:00 = 3/4 (Neha at 12:00); Hotel Snow Valley / Hadimba = 4/4; Paragliding 3/4 *selected*; Day 5–6 = 3/4 (Karan gone); journeys likewise |
+| **Browser, two sessions** (Aman admin `localhost`, Karan member `[::1]`) | ✅ Members summary 4 / 2 travelling / 2 joining later / 0 left, statuses, stop names, default label; Karan sees no admin controls; admin changed Karan's join to 10:30 via the dialog (saved) and back with "Use the stop's arrival" → **Karan's open page updated live**; field merge: Aman typing a name (unsaved) while Karan saved notes → Aman's form kept the name and showed Karan's notes live; Aman saved → both visible in both tabs; same field → conflict notice, Save disabled, "Use their version" resolved it; Karan (member) sees Neha disabled at Sarojini Market with the admin-only reason; Karan unticked Riya → **Aman's card showed "2 of 4 (selected people)" live**, then back to everyone; stop deleted by Karan while Aman had it open → "This stop was deleted by another member"; Start the trip (new planning trip) → Ongoing + start time; offline/online events → "Connection interrupted" → "Synced" |
+| Mobile 390×844 | ✅ Members page: no horizontal overflow, no target < 44 px (excluding the tab bar), tiles 2×2, sync icon in the header |
+| Live site after 0007 | ✅ Phase 5 member query 200 again; signed in on `trip-split-olive.vercel.app` as the demo admin, the demo trip's canvas loads |
+| Not verified | ⚠️ real network drop/reconnect (only simulated events); the "Couldn't save" state (code path only); two admins editing the same window in the UI (DB-tested); role change + last-admin message in the UI (DB-tested in Phase 1); ParticipationDialog on a phone; search box with > 8 members; screen reader; other browsers |
+
 ## 8. Known bugs / limitations / mocks
 
-- **Mocks: none.** Phase 5 known issues / limitations:
+- **Mocks: none.** Phase 6 known issues / limitations:
+  - A person leaving **at** a stop's time is not counted at that stop (`until` is exclusive): "Use the stop's departure" for the leaving stop leaves them out of that stop. Admins can set the leave time a minute later or tick them (admin override).
+  - Inserting a stop on a journey with a participant list gives both new journeys the default "everyone" mode (the list is not copied); moving stops keeps lists with the leg rows. Deleting a stop that was inserted on a timed journey can drop that journey's details (Phase 3 delete semantics: the kept leg is a fresh unspecified one) — seen once while testing; demo data restored by hand.
+  - Location-group name/notes and trip Settings are still row-version guarded (a concurrent edit to a different field of the same row is reported as a conflict there).
+  - No "revoke access" and no self-leave in the UI (decisions log). Presence/cursors not built.
+  - The Members "Travelling now" status is computed once when the page opens (refreshes on any realtime change or revisit).
+  - Initials bubbles show one letter (two did not fit at 16 px); full names are in the accessible label.
+  - `participation_set_by` has no FK (0007) — audit only.
+- Phase 5 known issues / limitations:
   - **Changing `trips.timezone` would move date-only values** to another day (they are anchored at local midnight of the old zone). The UI does not expose timezone editing, but an admin could change it via the API (Phase 1 grant). Exact times stay correct instants.
   - A day with no stop starting on it (e.g. spent entirely on an overnight journey, or a gap) has no separator/heading; day numbers jump (Day 03 → Day 05). The journey shows "+1".
   - Separators are placed from auto-layout slots: a card dragged far away keeps its date but not its visual day column until Auto Arrange.
@@ -362,15 +431,16 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 6
+## 9. Readiness for Phase 7
 
-Ready. Timing is complete and isolated in `src/domain/timing.ts`; the stop/leg times that Phase 6 participation (and later eligibility, PROJECT_PLAN §13) will compare against are reliable instants with a precision flag, and `compareTimes` already handles date-only values. The details panel has room for a participants section; the card footer's `data-slot="indicators"` still has space for a participant indicator. Nothing in Phase 5 touches members, roles or money.
+Ready. `src/domain/eligibility.ts` exposes `suggestParticipants` (eligible / excluded with reasons / suggested, using a stop or journey's explicit list when given) and the boundary rule, both tested; participation windows, joining/leaving stops and per-item participant lists are persisted and realtime. Phase 7 must persist allocations (`expense_allocations`) at save time and never recompute them from current windows; advance expenses pass the usage moment (§4d). Nothing in Phase 6 touches money.
 
 ## 10. Recommended next steps
 
-1. Owner: smoke-test the live URL while signed in (add a date-only stop → "Time TBD"; check day separators and the day-by-day Timeline). Phase 5 is pushed and deployed; only a signed-out load and the deployed bundle contents were checked by the agent.
-2. Owner: run the cleanup SQL (§6) before the demo/submission.
-3. Phase 6 (collaboration, roles, participation) — only when the owner starts it.
+1. Owner: approve the push of the Phase 6 commit (0006 + 0007 are already on the hosted DB, so the order is safe); then smoke-test the live Members page and a stop's "Who's taking part".
+2. Owner (optional): re-run `supabase/tests/verify_security.sql` to see CHECK 84 pass on the hosted project.
+3. Owner: run the cleanup SQL (§6) before the demo/submission.
+4. Phase 7 (expense engine) — only when the owner starts it.
 
 ## 11. Time log
 
@@ -388,3 +458,6 @@ Ready. Timing is complete and isolated in `src/domain/timing.ts`; the stop/leg t
 | 2026-12-07 ~23:55 | Phase 4 pushed and live on Vercel |
 | 2026-12-08 ~01:05 | Phase 5 implemented, hosted-verified (migration 0005 + verify_security by owner, 11 live checks, two-session browser run); committed locally |
 | 2026-12-08 ~01:20 | Phase 5 pushed (68b614c); Vercel redeployed — live bundle contains the Phase 5 code, landing page and deep links load |
+| 2026-12-08 ~01:40 | Owner applied 0006 + verify_security (passed) → live site could not open trips (PGRST201) |
+| 2026-12-08 ~02:00 | Owner applied hotfix 0007 → live site verified working again |
+| 2026-12-08 ~02:15 | Phase 6 implemented, hosted-verified (25 live checks, two-session browser run, 390 px); committed locally, not pushed |

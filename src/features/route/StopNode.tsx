@@ -6,6 +6,8 @@ import { STATUS_LABEL } from '@/domain/timing'
 import { stopTypeLabel, subtypeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
 import { StopIcon } from './icons'
+import { PeopleBadge } from './PeopleBadge'
+import type { PeopleSummary } from './participants'
 
 export type StopNodeData = {
   stop: Stop
@@ -15,6 +17,8 @@ export type StopNodeData = {
   durationText: string | null
   /** Non-blocking schedule warnings for this stop. */
   warnings: string[]
+  /** Who takes part (null on a one-person trip). */
+  people: PeopleSummary | null
 }
 export type StopFlowNode = Node<StopNodeData, 'stop'>
 
@@ -31,7 +35,7 @@ const CATEGORY: Record<StopType, { bar: string; chip: string; eyebrow: string }>
 const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1, minWidth: 0, minHeight: 0 }
 
 function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
-  const { stop, timeText, durationText, warnings } = data
+  const { stop, timeText, durationText, warnings, people } = data
   const unscheduled = !stop.arrival_at && !stop.departure_at
   const second = [durationText, stop.schedule_tentative ? 'Tentative' : null].filter(Boolean).join(' · ')
   const { onSelectStop } = useCanvasActions()
@@ -78,12 +82,13 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
       {/* Footer: planned timing (trip timezone); room for participants / spend indicators in later phases. */}
       <div className="mt-auto flex min-w-0 flex-col pl-0.5" data-slot="indicators" title={warnings.length ? warnings.join('\n') : timeText}>
         <p className={'truncate text-[0.6875rem] leading-snug ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</p>
-        {(second || warnings.length > 0) && (
+        {(second || warnings.length > 0 || people) && (
           <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug text-ink-muted">
             {warnings.length > 0 && (
               <AlertTriangle className="size-3 shrink-0 text-mustard-deep" aria-label={`${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}`} />
             )}
-            <span className={'truncate ' + (stop.schedule_tentative ? 'italic' : '')}>{second || 'Check the schedule'}</span>
+            <span className={'min-w-0 flex-1 truncate ' + (stop.schedule_tentative ? 'italic' : '')}>{second || (warnings.length ? 'Check the schedule' : '')}</span>
+            {people && <PeopleBadge people={people} />}
           </p>
         )}
       </div>

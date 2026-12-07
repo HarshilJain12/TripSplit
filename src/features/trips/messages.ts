@@ -43,6 +43,20 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
   if (has('invalid_group_name')) return 'Give the location group a name (up to 80 characters).'
   if (has('invalid_group')) return 'A new stop can only join the group right before or after it.'
   if (has('group_not_found')) return 'That location group was just removed by someone else.'
+  // Participation (migration 0006)
+  if (has('participation_conflict')) {
+    return 'Another admin changed these travel dates while you were editing. The latest dates have been loaded — please check and save again.'
+  }
+  if (has('invalid_participation') || has('trip_members_window_ordered')) return 'The leaving time must be after the joining time.'
+  if (has('participant_outside_dates')) {
+    return 'That person isn’t travelling with the group at this time. Only an admin can add someone outside their travel dates.'
+  }
+  if (has('invalid_participants')) return 'Only members of this trip can be selected.'
+  if (has('invalid_participant_mode') || has('invalid_kind') || has('invalid_fields')) return 'That change isn’t possible.'
+  if (has('leg_not_found')) return 'That connection was just changed or removed by someone else.'
+  if (has('last_admin')) return 'A trip needs at least one admin. Make someone else an admin first.'
+  if (has('invalid_status_transition')) return 'The trip can’t move to that status from where it is now.'
+  if (has('status_unchanged')) return 'The trip already has that status.'
   if (has('route_corrupt')) return 'That change would have broken the route, so it was cancelled. Nothing was saved.'
   if (has('not_authenticated') || error?.code === '28000') return 'Your session has expired. Please log in again.'
   if (error?.code === '42501' || has('permission denied') || has('row-level security')) {
@@ -69,6 +83,10 @@ export function failWith(error: DbError): never {
   const text = `${error.message ?? ''} ${error.details ?? ''}`
   throw new TripServiceError(
     tripErrorMessage(error),
-    text.includes('route_conflict') || text.includes('stop_not_found') || text.includes('group_not_found'),
+    text.includes('route_conflict') ||
+      text.includes('stop_not_found') ||
+      text.includes('group_not_found') ||
+      text.includes('leg_not_found') ||
+      text.includes('participation_conflict'),
   )
 }

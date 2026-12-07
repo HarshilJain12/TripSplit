@@ -33,7 +33,10 @@ export function inclusiveDayCount(start: string, end: string): number {
 
 /** Up to two initials for an avatar, e.g. 'Alice Admin' -> 'AA', 'bob' -> 'B'. */
 export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
+  // Only words that start with a letter or digit, so "Aman (demo)" -> "AD", not "A(".
+  const all = name.trim().split(/\s+/).filter(Boolean)
+  const words = all.map((w) => w.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean)
+  const parts = words.length > 0 ? words : all
   if (parts.length === 0) return '?'
   const first = Array.from(parts[0]!)[0] ?? '?'
   const last = parts.length > 1 ? (Array.from(parts[parts.length - 1]!)[0] ?? '') : ''

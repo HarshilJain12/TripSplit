@@ -1,4 +1,4 @@
-# Database design (Phases 1–3)
+# Database design (Phases 1–6)
 
 Source of truth: [`supabase/migrations/`](../supabase/migrations). Product context: `PROJECT_PLAN.md` §12–§14, §25.1.
 
@@ -159,6 +159,21 @@ no live stop in a deleted/unknown group; no live group without live stops (`rout
 * **Grants**: `update (arrival_time_tbd, departure_time_tbd, schedule_tentative)` on `stops` and `update (departure_time_tbd, arrival_time_tbd)` on `legs` to `authenticated`; the existing UPDATE policies (active member of a non-completed trip) apply; the client always adds `.eq('version', n)`. `get_route` returns the new columns automatically (`to_jsonb` rows).
 * Cross-stop conflicts (stop before an earlier stop, overlaps, leg vs neighbouring stops, outside the trip dates) are **warnings computed in `src/domain/timing.ts`**, never enforced here.
 * Tests: `tests/db/timing.test.ts`; `supabase/tests/verify_security.sql` checks 61–67.
+
+## Migration 0006 (Phase 6): participation, participants, lifecycle, field-level edits
+
+* **Workspace vs physical participation.** `trip_members.status` (`active`/`left`) and `role` = workspace access. `participates_from` / `participates_until` = physical presence, half-open `[from, until)`, open end allowed. New columns: `join_stop_id`, `leave_stop_id` (composite FKs `(trip_id, …) → stops(trip_id, id)`, so only stops of the same trip; requires the new unique `(trip_id, id)` on `trip_members`), `participation_set_by` (who confirmed; null = still the default), `participation_set_at`. None are client-writable.
+* **Default** (`trip_members_default_participation`, BEFORE INSERT): when a row arrives with `participates_from = joined_at` on a **planning** trip, it becomes `start_date` 00:00 in `trips.timezone`; ongoing trips keep the join moment. A one-off UPDATE backfilled untouched defaults of existing planning trips.
+* **`trips.started_at`**: set once by `start_trip(trip)` (admin; planning → ongoing; `invalid_status_transition` otherwise) or by `set_trip_status` when a trip first becomes ongoing; reopening keeps it.
+* **`set_participation(member, from, until, join_stop, leave_stop, expected_from, expected_until)`** — admin only (`assert_trip_admin`), non-completed trip; `participation_conflict` when the stored window differs from the expected one; `invalid_participation` when `until <= from`; `stop_not_found` for a foreign/deleted stop. Never changes role or status (an admin who leaves early stays admin).
+* **Participants on stops and legs**: `participant_mode text` (`all` = everyone whose window covers the item; `selected` = exactly `participant_ids`) and `participant_ids uuid[]` (empty unless `selected`, check constraint). Trigger `check_participant_ids` rejects non-members of the trip and duplicates (`invalid_participants`). **`set_participants(kind, id, mode, add[], remove[])`** (any route editor; row lock; add/remove merged so concurrent ticks both apply; no route-revision bump). Adding someone whose window does not overlap the item's span (`participation_item_span`, same rule as `src/domain/eligibility.ts`) is **admin-only** (`participant_outside_dates`). Undated items have no span, so nothing is outside.
+* **Field-level edits**: `update_stop_fields(stop, changes, expected)` / `update_leg_fields(leg, changes, expected)` — `changes` and `expected` are JSON objects; only allowed keys (stops: name, node_type, subtype, notes, arrival/departure_at, *_time_tbd, schedule_tentative, status; legs: mode, notes, departure/arrival_at, *_time_tbd); each key's current value is compared with `expected` (timestamps compared as instants). Any mismatch → `{"status":"conflict","fields":[…]}` and nothing is written; otherwise the keys are applied (timing triggers still run), `version` bumps and `{"status":"saved"}`. Unknown keys → `invalid_fields`. Authorisation = the same "active member of a non-completed trip" rule (`stop_not_found`/`leg_not_found` for outsiders).
+* Helpers `participation_item_span`, `fields_conflicting` and the trigger functions are revoked from clients. No new tables; `stops`, `legs`, `trip_members`, `trips` were already in the realtime publication.
+* Tests: `tests/db/participation.test.ts`; `verify_security.sql` checks 68–83 (+ CHECK 17 now expects the planning default).
+
+## Migration 0007 (Phase 6 hotfix): one members → profiles relationship
+
+* 0006's `participation_set_by` FK gave PostgREST two `trip_members → profiles` relationships, so the client's `profiles(display_name)` embed failed (`PGRST201`) and trips could not be opened. 0007 drops `trip_members_participation_set_by_fkey` (the column stays, audit only). The client now also uses `profiles!user_id(...)`. Guarded by a DB test and `verify_security.sql` CHECK 84. **Rule:** never add a second FK between two tables that the client embeds without updating every embed.
 
 ## Migration strategy
 

@@ -35,6 +35,7 @@ import { GroupCardNode, GroupContainerNode, type GroupCardFlowNode, type GroupFl
 import { LegEdge, type LegFlowEdge } from './LegEdge'
 import { RegionNode, type RegionFlowNode } from './RegionNode'
 import { useRoute } from './routeContext'
+import { useRoutePeople } from './participants'
 import { StopNode, type StopFlowNode } from './StopNode'
 
 const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
@@ -107,6 +108,9 @@ function CanvasBody({
     return out
   }, [model, tz, trip.start_date])
 
+  // Who takes part in each stop / journey (derived from travel dates + explicit lists).
+  const people = useRoutePeople(model)
+
   // While dragging, the node's live position is held here — locally only, no writes.
   // It is tied to the layout it started from, so it vanishes as soon as the saved layout arrives.
   const [drag, setDrag] = useState<{ layout: typeof layout; map: Record<string, Point> } | null>(null)
@@ -141,6 +145,7 @@ function CanvasBody({
           timeText: stopTimingLabel(stop, tz),
           durationText: stayDuration(stop, tz),
           warnings: (warnings.stops.get(stop.id) ?? []).map((w) => w.message),
+          people: people.get(stop.id) ?? null,
         },
         draggable: canEdit && !busy,
         selected: selection?.kind === 'stop' && selection.id === stop.id,
@@ -202,7 +207,7 @@ function CanvasBody({
       })
     }
     return out
-  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks])
+  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
@@ -219,13 +224,14 @@ function CanvasBody({
           timing: journeyTiming(v.leg, tz),
           timingText: legTimingLabel(v.leg, tz),
           warnings: (warnings.legs.get(v.leg.id) ?? []).map((w) => w.message),
+          people: people.get(v.leg.id) ?? null,
         },
         selected: selection?.kind === 'leg' && selection.id === v.leg.id,
         focusable: true,
         deletable: false,
         zIndex: 1,
       })),
-    [model, collapsed, selection, tz, warnings],
+    [model, collapsed, selection, tz, warnings, people],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AnyNode>>(

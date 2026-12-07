@@ -178,13 +178,17 @@ describe('trip creation and tenant isolation', () => {
     expect(await codeOf(tripId)).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{8}$/)
   })
 
-  it('records the online join time and defaults participation to it', async () => {
-    const r = await db.query<{ same: boolean; open: boolean }>(
-      `select (participates_from = joined_at) as same, (participates_until is null) as open
+  it('records the online join time; a planning trip defaults participation to the planned start', async () => {
+    // Phase 6: joining the workspace is not travelling. In a planning trip the
+    // default physical start is the trip's start date (local midnight, trip timezone).
+    const r = await db.query<{ joined: boolean; from: string; open: boolean }>(
+      `select (joined_at is not null) as joined,
+              to_char(participates_from at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') as from,
+              (participates_until is null) as open
        from public.trip_members where trip_id = $1`,
       [tripId],
     )
-    expect(r.rows[0]).toEqual({ same: true, open: true })
+    expect(r.rows[0]).toEqual({ joined: true, from: '2026-12-01 00:00', open: true })
   })
 
   it('members can read their trip, members and fellow profiles', async () => {
@@ -298,7 +302,7 @@ describe('invitation flow', () => {
       expect(r.rows[0]!.join_trip).toBe(tripId)
     })
     const m = await db.query<{ role: string; status: string; ok: boolean }>(
-      `select role, status, (joined_at is not null and participates_from = joined_at) as ok
+      `select role, status, (joined_at is not null and participates_from = '2026-12-01 00:00+05:30'::timestamptz) as ok
        from public.trip_members where trip_id = $1 and user_id = $2`,
       [tripId, BOB],
     )

@@ -1,5 +1,5 @@
 /**
- * Hand-written types for the Supabase public schema (migrations 0001–0004).
+ * Hand-written types for the Supabase public schema (migrations 0001–0006).
  * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
  * available, replace with `supabase gen types typescript` output.
  */
@@ -43,6 +43,8 @@ type TripRow = {
   join_enabled: boolean
   created_by: string
   closed_at: string | null
+  /** Phase 6: when an admin actually started the trip (planning -> ongoing). */
+  started_at: string | null
   version: number
   created_at: string
   updated_at: string
@@ -57,6 +59,12 @@ type TripMemberRow = {
   joined_at: string
   participates_from: string
   participates_until: string | null
+  /** Phase 6: optional stops where they join / leave the group (same trip only). */
+  join_stop_id: string | null
+  leave_stop_id: string | null
+  /** Who last set the official window; null = still the system default. */
+  participation_set_by: string | null
+  participation_set_at: string | null
   created_at: string
   updated_at: string
 }
@@ -204,6 +212,32 @@ export type Database = {
         Returns: undefined
       }
       set_trip_status: { Args: { p_trip_id: string; p_status: TripStatus }; Returns: undefined }
+      // Phase 6 (migration 0006)
+      start_trip: { Args: { p_trip_id: string }; Returns: string }
+      set_participation: {
+        Args: {
+          p_member_id: string
+          p_from: string
+          p_until: string | null
+          p_join_stop_id: string | null
+          p_leave_stop_id: string | null
+          p_expected_from: string
+          p_expected_until: string | null
+        }
+        Returns: undefined
+      }
+      set_participants: {
+        Args: { p_kind: 'stop' | 'leg'; p_id: string; p_mode: 'all' | 'selected'; p_add?: string[]; p_remove?: string[] }
+        Returns: { mode: 'all' | 'selected'; ids: string[] }
+      }
+      update_stop_fields: {
+        Args: { p_stop_id: string; p_changes: Record<string, unknown>; p_expected: Record<string, unknown> }
+        Returns: { status: 'saved' } | { status: 'conflict'; fields: string[] }
+      }
+      update_leg_fields: {
+        Args: { p_leg_id: string; p_changes: Record<string, unknown>; p_expected: Record<string, unknown> }
+        Returns: { status: 'saved' } | { status: 'conflict'; fields: string[] }
+      }
       get_route: { Args: { p_trip_id: string }; Returns: RouteSnapshot }
       ensure_route: { Args: { p_trip_id: string }; Returns: { revision: number; created: boolean } }
       insert_stop: {

@@ -34,6 +34,10 @@ export type Stop = {
   departure_time_tbd: boolean
   /** The user's "these timings are tentative" marker. */
   schedule_tentative: boolean
+  /** Phase 6: 'all' = everyone eligible at its time (derived); 'selected' = exactly participant_ids. */
+  participant_mode: 'all' | 'selected'
+  /** trip_members ids; empty unless participant_mode is 'selected'. */
+  participant_ids: string[]
   notes: string | null
   status: StopStatus
   version: number
@@ -64,6 +68,8 @@ export type Leg = {
   arrival_at: string | null
   departure_time_tbd: boolean
   arrival_time_tbd: boolean
+  participant_mode: 'all' | 'selected'
+  participant_ids: string[]
   notes: string | null
   version: number
 }

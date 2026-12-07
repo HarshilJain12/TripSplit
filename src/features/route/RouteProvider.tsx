@@ -4,6 +4,7 @@ import { TripServiceError } from '@/features/trips/messages'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { errorText } from '@/hooks/useAsyncData'
 import { supabase } from '@/lib/supabase'
+import { beginWrite, trackChannel } from '@/lib/syncStatus'
 import * as api from '@/services/route'
 import { RouteContext, type Result, type RouteContextValue } from './routeContext'
 
@@ -77,14 +78,19 @@ export function RouteProvider({ children }: { children: ReactNode }) {
     for (const table of ['stops', 'legs', 'stop_layout', 'trip_routes', 'location_groups', 'group_layout']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `trip_id=eq.${tripId}` }, soon)
     }
-    channel.subscribe()
+    // Back from a dropped connection: events may have been missed, so re-read.
+    const tracked = trackChannel(`route:${tripId}`, soon)
+    channel.subscribe(tracked.onStatus)
     const onVisible = () => {
       if (document.visibilityState === 'visible') soon()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', soon)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', soon)
+      tracked.dispose()
       void supabase.removeChannel(channel)
     }
   }, [tripId, reload])
@@ -100,11 +106,14 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       const snap = snapshotRef.current
       if (!snap) return { ok: false, error: 'The route is still loading. Try again in a moment.' }
       setPending((n) => n + 1)
+      const end = beginWrite()
       try {
         const value = await op(snap.revision)
+        end(true)
         await reload()
         return { ok: true, value }
       } catch (e) {
+        end(false)
         // Our copy was stale (or the row vanished): pull the latest so the user can retry on it.
         if (e instanceof TripServiceError && e.conflict) await reload()
         return { ok: false, error: errorText(e) }
@@ -131,8 +140,10 @@ export function RouteProvider({ children }: { children: ReactNode }) {
       deleteStop: (stopId) => run((rev) => api.deleteStop(tripId, rev, stopId)),
       moveStop: (stopId, direction) => run((rev) => api.moveStop(tripId, rev, stopId, direction)),
       setStopSection: (stopId, section) => run((rev) => api.setStopSection(tripId, rev, stopId, section)),
-      updateStop: (stop, changes) => run(() => api.updateStop(stop, changes)),
-      updateLeg: (leg, changes) => run(() => api.updateLeg(leg, changes)),
+      // Without an explicit `expected`, the row as currently displayed is the base.
+      updateStop: (stop, changes, expected) => run(() => api.updateStop(stop.id, changes, expected ?? api.currentValues(stop, changes))),
+      updateLeg: (leg, changes, expected) => run(() => api.updateLeg(leg.id, changes, expected ?? api.currentValues(leg, changes))),
+      setParticipants: (kind, id, mode, add, remove) => run(() => api.setParticipants(kind, id, mode, add, remove)),
       savePositions: (positions) => run(() => api.saveStopPositions(tripId, positions)),
       autoArrange: () => run(() => api.resetLayout(tripId)),
       createGroup: (input) => run((rev) => api.createGroup(tripId, rev, input)),

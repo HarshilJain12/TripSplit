@@ -14,6 +14,8 @@ describe('format', () => {
     expect(initialsOf('  bob  ')).toBe('B')
     expect(initialsOf('Mary Jane Watson')).toBe('MW')
     expect(initialsOf('')).toBe('?')
+    expect(initialsOf('Aman (demo)')).toBe('AD')
+    expect(initialsOf('(—)')).toBe('(')
   })
 
   it('formats calendar dates without timezone drift', () => {

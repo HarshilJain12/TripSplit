@@ -22,6 +22,8 @@ import { modeLabel, SECTION_LABEL, stopTypeLabel, subtypeLabel } from '@/domain/
 import { DetailsPanel } from '@/features/route/DetailsPanel'
 import { GroupIcon, ModeIcon, StopIcon } from '@/features/route/icons'
 import { InsertStopDialog, type InsertTarget } from '@/features/route/InsertStopDialog'
+import { PeopleBadge } from '@/features/route/PeopleBadge'
+import { useRoutePeople, type PeopleSummary } from '@/features/route/participants'
 import { useRoute } from '@/features/route/routeContext'
 import type { Selection } from '@/features/route/TravelCanvas'
 import { useCollapsedGroups } from '@/features/route/useCollapsedGroups'
@@ -92,7 +94,12 @@ function WarningIcons({ list }: { list: readonly TimingWarning[] | undefined }) 
   )
 }
 
-function LegRow({ leg, model, tz, warnings, onOpen }: { leg: Leg; model: RouteModel; tz: string; warnings: Warnings; onOpen: () => void }) {
+type People = ReadonlyMap<string, PeopleSummary>
+
+function LegRow({ leg, model, tz, warnings, people, onOpen }: { leg: Leg; model: RouteModel; tz: string; warnings: Warnings; people: People; onOpen: () => void }) {
+  const who = people.get(leg.id)
+  // Only worth a mention on a journey when not everyone is on it.
+  const passengers = who && (who.selected || who.count < who.total) ? who : null
   const from = model.stopById.get(leg.from_stop_id)?.name ?? ''
   const to = model.stopById.get(leg.to_stop_id)?.name ?? ''
   const t = journeyTiming(leg, tz)
@@ -119,6 +126,7 @@ function LegRow({ leg, model, tz, warnings, onOpen }: { leg: Leg; model: RouteMo
               </span>
             )}
             {incomplete && <span className="rounded-sm border border-dashed border-line-strong px-1.5 text-xs text-ink-muted">Times incomplete</span>}
+            {passengers && <PeopleBadge people={passengers} />}
           </span>
           {label && <span className="block text-ink-muted">{label}</span>}
           {leg.notes && <span className="block whitespace-pre-line text-ink-muted">{leg.notes}</span>}
@@ -135,7 +143,8 @@ function timeColumn(stop: Stop, tz: string): string {
   return p.tbd ? 'Time TBD' : formatClockPadded(p.iso, tz)
 }
 
-function StopCard({ stop, tz, warnings, onOpen }: { stop: Stop; tz: string; warnings: Warnings; onOpen: () => void }) {
+function StopCard({ stop, tz, warnings, people, onOpen }: { stop: Stop; tz: string; warnings: Warnings; people: People; onOpen: () => void }) {
+  const who = people.get(stop.id)
   const kind = subtypeLabel(stop.node_type, stop.subtype) ?? stopTypeLabel(stop.node_type)
   const duration = stayDuration(stop, tz)
   const dated = !!stopStart(stop)
@@ -174,6 +183,11 @@ function StopCard({ stop, tz, warnings, onOpen }: { stop: Stop; tz: string; warn
             {duration ? ` · ${duration}` : ''}
             {stop.schedule_tentative ? ' · tentative' : ''}
           </span>
+          {who && (
+            <span className="mt-1 block text-sm">
+              <PeopleBadge people={who} />
+            </span>
+          )}
           {stop.notes && <span className="mt-1 block whitespace-pre-line text-sm text-ink-muted">{stop.notes}</span>}
           <WarningIcons list={warnings.stops.get(stop.id)} />
         </span>
@@ -204,6 +218,7 @@ export default function TimelineView() {
   )
   const warnings = useMemo(() => timingWarnings(model, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
   const blocks = useMemo(() => buildBlocks(model, breaks), [model, breaks])
+  const people = useRoutePeople(model)
   const open = useCallback((s: Selection) => setSelection(s), [])
   const datedCount = model.stops.filter((s) => !!stopStart(s)).length
 
@@ -249,8 +264,8 @@ export default function TimelineView() {
           if (b.kind === 'stop') {
             return (
               <li key={b.stop.id} className="flex flex-col">
-                <StopCard stop={b.stop} tz={tz} warnings={warnings} onOpen={() => open({ kind: 'stop', id: b.stop.id })} />
-                {b.legAfter && <LegRow leg={b.legAfter} model={model} tz={tz} warnings={warnings} onOpen={() => open({ kind: 'leg', id: b.legAfter!.id })} />}
+                <StopCard stop={b.stop} tz={tz} warnings={warnings} people={people} onOpen={() => open({ kind: 'stop', id: b.stop.id })} />
+                {b.legAfter && <LegRow leg={b.legAfter} model={model} tz={tz} warnings={warnings} people={people} onOpen={() => open({ kind: 'leg', id: b.legAfter!.id })} />}
               </li>
             )
           }
@@ -291,15 +306,15 @@ export default function TimelineView() {
                     const inner = i < stops.length - 1 ? model.legAfter.get(s.id) : undefined
                     return (
                       <li key={s.id} className="flex flex-col">
-                        <StopCard stop={s} tz={tz} warnings={warnings} onOpen={() => open({ kind: 'stop', id: s.id })} />
-                        {inner && <LegRow leg={inner} model={model} tz={tz} warnings={warnings} onOpen={() => open({ kind: 'leg', id: inner.id })} />}
+                        <StopCard stop={s} tz={tz} warnings={warnings} people={people} onOpen={() => open({ kind: 'stop', id: s.id })} />
+                        {inner && <LegRow leg={inner} model={model} tz={tz} warnings={warnings} people={people} onOpen={() => open({ kind: 'leg', id: inner.id })} />}
                       </li>
                     )
                   })}
                 </ol>
               </details>
               {/* The connection leaving this part of the group is shown outside it. */}
-              {b.leaving && <LegRow leg={b.leaving} model={model} tz={tz} warnings={warnings} onOpen={() => open({ kind: 'leg', id: b.leaving!.id })} />}
+              {b.leaving && <LegRow leg={b.leaving} model={model} tz={tz} warnings={warnings} people={people} onOpen={() => open({ kind: 'leg', id: b.leaving!.id })} />}
             </li>
           )
         })}

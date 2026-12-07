@@ -53,6 +53,11 @@ export type WorkspaceMember = {
   joined_at: string
   participates_from: string
   participates_until: string | null
+  join_stop_id: string | null
+  leave_stop_id: string | null
+  /** null = the window is still the system default (never set by an admin). */
+  participation_set_by: string | null
+  participation_set_at: string | null
   displayName: string
 }
 
@@ -67,7 +72,7 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspaceDat
     supabase.from('trips').select('*').eq('id', tripId).maybeSingle(),
     supabase
       .from('trip_members')
-      .select('id, user_id, role, status, joined_at, participates_from, participates_until, profiles(display_name)')
+      .select('id, user_id, role, status, joined_at, participates_from, participates_until, join_stop_id, leave_stop_id, participation_set_by, participation_set_at, profiles!user_id(display_name)')
       .eq('trip_id', tripId),
   ])
   if (tripRes.error) failWith(tripRes.error)
@@ -83,6 +88,10 @@ export async function getTripWorkspace(tripId: string): Promise<TripWorkspaceDat
       joined_at: m.joined_at,
       participates_from: m.participates_from,
       participates_until: m.participates_until,
+      join_stop_id: m.join_stop_id ?? null,
+      leave_stop_id: m.leave_stop_id ?? null,
+      participation_set_by: m.participation_set_by ?? null,
+      participation_set_at: m.participation_set_at ?? null,
       displayName: m.profiles?.display_name ?? 'Traveller',
     }))
     // Stable, documented order: joined_at, then id (same as the equal-split rule).
@@ -182,4 +191,46 @@ export async function updateTripSettings(
       'Your changes weren’t saved. Someone else may have just edited this trip, or you’re not allowed to change its settings. Reload and try again.',
     )
   }
+}
+
+// ------------------------------------------------ membership (Phase 6) ----
+
+export type ParticipationInput = {
+  from: string
+  until: string | null
+  joinStopId: string | null
+  leaveStopId: string | null
+}
+
+/**
+ * Admin-only: the official physical participation window. `expected` is the
+ * window the admin was looking at; if another admin changed it meanwhile the
+ * server refuses (conflict) instead of overwriting.
+ */
+export async function setParticipation(
+  member: Pick<WorkspaceMember, 'id' | 'participates_from' | 'participates_until'>,
+  input: ParticipationInput,
+): Promise<void> {
+  const { error } = await supabase.rpc('set_participation', {
+    p_member_id: member.id,
+    p_from: input.from,
+    p_until: input.until,
+    p_join_stop_id: input.joinStopId,
+    p_leave_stop_id: input.until ? input.leaveStopId : null,
+    p_expected_from: member.participates_from,
+    p_expected_until: member.participates_until,
+  })
+  if (error) failWith(error)
+}
+
+/** Admin-only; the database refuses to remove the last admin. */
+export async function setMemberRole(memberId: string, role: TripRole): Promise<void> {
+  const { error } = await supabase.rpc('set_member_role', { p_member_id: memberId, p_role: role })
+  if (error) failWith(error)
+}
+
+/** Admin-only: planning -> ongoing, recording the actual start time. Participation windows are untouched. */
+export async function startTrip(tripId: string): Promise<void> {
+  const { error } = await supabase.rpc('start_trip', { p_trip_id: tripId })
+  if (error) failWith(error)
 }

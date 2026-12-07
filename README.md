@@ -3,7 +3,13 @@
 A shared journal for group trips: plan multi-stop routes together, track shared expenses, and settle up with the fewest payments.
 Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *TripSplit*).
 
-> **Status: Phase 5 of 12 — timing, dynamic day partitions and a day-by-day Timeline.** Sign-up/login, creating and joining trips (invite link or code),
+> **Status: Phase 6 of 12 — collaboration, member participation and real-time sync.** Admins set when each member joins and
+> leaves the group (date, time, optional joining/leaving stop) separately from workspace access, and start the trip; every stop and journey
+> shows who takes part ("3/4"), following travel dates automatically or as a hand-picked list that any member can edit together.
+> Two people editing different fields of the same stop both keep their changes; editing the same field shows a clear conflict choice.
+> A header indicator shows Synced / Saving / Reconnecting / Connection interrupted.
+>
+> Earlier phases: sign-up/login, creating and joining trips (invite link or code),
 > a members list, admin-only trip settings, and a live, shared itinerary work today: a three-chapter horizontal canvas
 > (Departure / Exploration / Return) where members add stops, insert stops on a connection with "+", choose a travel mode per leg,
 > reorder, delete, drag cards (position only) and Auto Arrange — all synced between members in real time, with a matching Timeline.
@@ -34,7 +40,7 @@ npm install
 
 1. Create a project at <https://supabase.com> (region **Mumbai / ap-south-1** recommended).
    Under *Data access*: keep **Enable Data API** on, **Grant API access to new tables automatically** off, **Enable RLS on new tables automatically** on.
-2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, then `0005_timing.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
+2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, `0005_timing.sql`, `0006_participation.sql`, then `0007_member_embed_fix.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
 5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development; for a deployment set it to your Vercel URL and add `https://<your-url>/**` to the redirect list.
@@ -94,4 +100,4 @@ Vercel: import the repo, framework preset *Vite*, add the two `VITE_SUPABASE_*` 
 
 ## Open-source libraries
 
-react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow — canvas rendering and pan/zoom only; itinerary logic is ours), zod, lucide-react, tailwindcss, @fontsource-variable/inter, @fontsource-variable/fraunces, vite, @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, @electric-sql/pglite (tests only). Fonts: Inter and Fraunces (SIL OFL), self-hosted via Fontsource.
+react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow — canvas rendering and pan/zoom only; itinerary logic is ours), zod, lucide-react, tailwindcss, @fontsource-variable/inter, @fontsource-variable/fraunces, vite, @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (property-based tests only), @electric-sql/pglite (tests only). Fonts: Inter and Fraunces (SIL OFL), self-hosted via Fontsource.

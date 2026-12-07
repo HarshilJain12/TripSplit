@@ -48,6 +48,10 @@ import { TextField } from '@/ui/TextField'
 import { ModeIcon, StopIcon } from './icons'
 import { DateTimeInput, OvernightChip, WarningList, type DateTimeValue } from './ScheduleFields'
 import { useRoute } from './routeContext'
+import { useFieldDraft } from './useFieldDraft'
+import { ParticipantSelector } from './ParticipantSelector'
+import { useParticipationWindows } from './participants'
+import { groupParticipationSummary, legParticipation, stopParticipation } from '@/domain/eligibility'
 import { groupNameSchema, notesSchema, stopNameSchema } from './schemas'
 import type { Selection } from './TravelCanvas'
 import type { GroupChanges, StopChanges, LegChanges } from '@/services/route'
@@ -111,7 +115,18 @@ export function DetailsPanel({ selection, onSelect, onClose, collapsed, onToggle
             onAddStop={() => onAddToGroup(group.id)}
           />
         ) : (
-          <Alert variant="info">This item was just removed or changed by someone else.</Alert>
+          <div className="flex flex-col gap-3">
+            <Alert variant="info">
+              {selection.kind === 'stop'
+                ? 'This stop was deleted by another member. Any unsaved edits to it couldn’t be kept.'
+                : selection.kind === 'leg'
+                  ? 'This journey no longer exists — another member changed the stops around it. Select the new journey on the canvas.'
+                  : 'This group was removed by another member. Its stops are still on the canvas.'}
+            </Alert>
+            <Button variant="secondary" onClick={onClose} className="self-start">
+              Close
+            </Button>
+          </div>
         )}
       </div>
     </div>
@@ -161,6 +176,34 @@ function draftStop(stop: Stop, form: StopForm, tz: string): Stop {
 
 const STATUSES: StopStatus[] = ['planned', 'in_progress', 'done', 'skipped']
 
+const STOP_FIELD_LABEL: Record<keyof StopForm, string> = {
+  name: 'name',
+  type: 'category',
+  subtype: 'kind',
+  notes: 'notes',
+  arrival: 'arrival',
+  departure: 'departure',
+  tentative: 'tentative mark',
+}
+
+/** Shown when someone else changed a field I'm also editing. Nothing is lost; the user decides. */
+function ConflictNotice({ kind, fields, onKeepMine, onUseTheirs }: { kind: string; fields: string[]; onKeepMine: () => void; onUseTheirs: () => void }) {
+  if (fields.length === 0) return null
+  return (
+    <Alert variant="info" title={`Someone else changed the ${[...new Set(fields)].join(' and ')} of this ${kind}`}>
+      <p>You were editing the same {fields.length === 1 ? 'field' : 'fields'}. Your version is still in the form; their other changes are already shown. Choose which to keep before saving.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" onClick={onUseTheirs}>
+          Use their version
+        </Button>
+        <Button type="button" variant="ghost" onClick={onKeepMine}>
+          Keep mine (overwrite on save)
+        </Button>
+      </div>
+    </Alert>
+  )
+}
+
 function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => void; onSelect: (s: Selection) => void }) {
   const route = useRoute()
   const { trip } = useTripWorkspace()
@@ -168,19 +211,18 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
   const tz = trip.timezone
   const editable = route.canEdit
 
-  // The form edits a snapshot taken when it opened. `baseVersion` is what Save is checked against.
-  const [base, setBase] = useState(() => ({ version: stop.version, form: formFor(stop, tz) }))
-  const [form, setForm] = useState<StopForm>(base.form)
+  // Per-field draft: untouched fields follow the server live; a field someone else changes while I edit it is a conflict.
+  const draftState = useFieldDraft<StopForm>(formFor(stop, tz), { arrival: sameDT, departure: sameDT })
+  const { form, dirty: dirtyKeys, conflicts } = draftState
   const [errors, setErrors] = useState<{ name?: string; notes?: string }>({})
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const staleSource = stop.version !== base.version
-  const set = <K extends keyof StopForm>(k: K, v: StopForm[K]) => setForm((f) => ({ ...f, [k]: v }))
-  const dirty = (Object.keys(form) as (keyof StopForm)[]).some((k) =>
-    k === 'arrival' || k === 'departure' ? !sameDT(form[k], base.form[k]) : form[k] !== base.form[k],
-  )
+  const set = draftState.set
+  const dirty = dirtyKeys.length > 0
+  const windows = useParticipationWindows()
+  const participation = stopParticipation(stop, windows, tz)
 
   // Live schedule checks on what the form would save.
   const draft = draftStop(stop, form, tz)
@@ -204,14 +246,6 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
     ...(legOut ? legSyncActions(legOut, stop, model.stopById.get(legOut.to_stop_id), tz).filter((x) => x.kind === 'stop_departure_from_leg') : []),
   ]
 
-  function reloadLatest() {
-    const next = { version: stop.version, form: formFor(stop, tz) }
-    setBase(next)
-    setForm(next.form)
-    setMessage(null)
-    setErrors({})
-  }
-
   async function save(e: FormEvent) {
     e.preventDefault()
     const name = stopNameSchema.safeParse(form.name)
@@ -221,30 +255,31 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
       return
     }
     setErrors({})
-    if (intervalError) return
-    // Only the columns that actually changed are sent.
+    if (intervalError || conflicts.length > 0) return
+    // Only the fields this user changed are sent, each checked against the value they started from.
     const changes: StopChanges = {}
-    if (form.name.trim() !== base.form.name) changes.name = name.data
-    if (form.type !== base.form.type) changes.node_type = form.type
-    if (form.subtype !== base.form.subtype || form.type !== base.form.type) changes.subtype = form.subtype || null
-    if (form.notes !== base.form.notes) changes.notes = form.notes.trim() || null
-    if (!sameDT(form.arrival, base.form.arrival)) {
+    const has = (k: keyof StopForm) => dirtyKeys.includes(k)
+    if (has('name')) changes.name = name.data
+    if (has('type')) changes.node_type = form.type
+    if (has('subtype') || has('type')) changes.subtype = form.subtype || null
+    if (has('notes')) changes.notes = form.notes.trim() || null
+    if (has('arrival')) {
       changes.arrival_at = draft.arrival_at
       changes.arrival_time_tbd = draft.arrival_time_tbd
     }
-    if (!sameDT(form.departure, base.form.departure)) {
+    if (has('departure')) {
       changes.departure_at = draft.departure_at
       changes.departure_time_tbd = draft.departure_time_tbd
     }
-    if (form.tentative !== base.form.tentative) changes.schedule_tentative = form.tentative
+    if (has('tentative')) changes.schedule_tentative = form.tentative
     if (Object.keys(changes).length === 0) return
 
     setSaving(true)
-    const r = await route.updateStop({ ...stop, version: base.version }, changes)
+    const r = await route.updateStop(stop, changes)
     setSaving(false)
     if (r.ok) {
       setMessage({ kind: 'success', text: 'Saved.' })
-      setBase((b) => ({ version: b.version + 1, form: { ...form, name: form.name.trim() } }))
+      draftState.clear(dirtyKeys)
     } else setMessage({ kind: 'error', text: r.error })
   }
 
@@ -253,26 +288,15 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
   const sections = allowedSections(model, stop.id)
   const del = canDeleteStop(stop)
 
-  // Structural actions (move / chapter) update this stop's row once on the server; follow that
-  // version bump so it isn't mistaken for somebody else's edit.
   async function act(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
     setMessage(null)
-    const inSync = base.version === stop.version
     const r = await fn()
     if (!r.ok) setMessage({ kind: 'error', text: r.error })
-    else if (inSync) setBase((b) => ({ ...b, version: b.version + 1 }))
   }
 
   return (
     <div className="flex flex-col gap-5">
-      {staleSource && (
-        <Alert variant="info" title="Someone else updated this stop">
-          <p>Your edits are kept below, but saving will be refused to avoid overwriting their change.</p>
-          <button type="button" onClick={reloadLatest} className="mt-1 min-h-11 font-semibold text-forest underline">
-            Discard my edits and show the latest
-          </button>
-        </Alert>
-      )}
+      <ConflictNotice kind="stop" fields={conflicts.map((k) => STOP_FIELD_LABEL[k])} onKeepMine={() => conflicts.forEach(draftState.keepMine)} onUseTheirs={() => conflicts.forEach(draftState.useTheirs)} />
       {!editable && <Alert variant="info">You can view this trip but not change it.</Alert>}
 
       <fieldset disabled={!editable || route.busy}>
@@ -284,7 +308,7 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
               type="button"
               aria-pressed={stop.status === s}
               onClick={() => {
-                if (s !== stop.status) void act(() => route.updateStop(stop, { status: s }))
+                if (s !== stop.status) void act(() => route.updateStop(stop, { status: s }, { status: stop.status }))
               }}
               className={
                 'min-h-11 rounded-md border px-2 text-sm font-medium disabled:opacity-60 ' +
@@ -311,7 +335,7 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
           hint={stop.anchor ? 'The start, destination and return point are always places.' : undefined}
         >
           {/* The legacy "Place" category is only listed for stops that already use it (the fixed anchors). */}
-          {STOP_TYPES.filter((t) => t.type !== 'location_group' || base.form.type === 'location_group').map((t) => (
+          {STOP_TYPES.filter((t) => t.type !== 'location_group' || stop.node_type === 'location_group').map((t) => (
             <option key={t.type} value={t.type}>
               {t.label}
             </option>
@@ -380,11 +404,19 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
         <TextAreaField label="Notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} error={errors.notes} maxLength={2000} disabled={!editable} />
         {message && <Alert variant={message.kind}>{message.text}</Alert>}
         {editable && (
-          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError}>
+          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError || conflicts.length > 0}>
             Save changes
           </Button>
         )}
       </form>
+
+      <ParticipantSelector
+        kind="stop"
+        participation={participation}
+        editable={editable}
+        busy={route.busy}
+        onChange={(mode, add, remove) => route.setParticipants('stop', stop.id, mode, add, remove)}
+      />
 
       {editable && (
         <section aria-labelledby="pos-heading" className="border-t border-line pt-4">
@@ -628,6 +660,9 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
   const editable = route.canEdit
   const stops = model.groupStops.get(group.id) ?? []
   const dates = groupDateSummary(stops, trip.timezone, trip.start_date)
+  // Groups have no participants of their own: summarise their stops (edit them on each stop).
+  const windows = useParticipationWindows()
+  const people = groupParticipationSummary(stops.map((st) => stopParticipation(st, windows, trip.timezone)), windows.length)
 
   const [base, setBase] = useState(() => ({ version: group.version, name: group.name, notes: group.notes ?? '' }))
   const [name, setName] = useState(base.name)
@@ -691,6 +726,11 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
         {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · {SECTION_LABEL[section].title}
         {dates ? ` · ${dates}` : ''}
       </p>
+      {people && (
+        <p className="-mt-3 text-sm text-ink-muted">
+          <span className="font-medium text-ink">Taking part:</span> {people}. Choose people on each stop or journey.
+        </p>
+      )}
 
       <Button type="button" variant="secondary" onClick={() => onToggle(!collapsed)}>
         {collapsed ? <ChevronsUpDown className="size-4" aria-hidden="true" /> : <ChevronsDownUp className="size-4" aria-hidden="true" />}
@@ -840,6 +880,9 @@ function GroupDetails({ group, onSelect, onGone, collapsed, onToggle, onAddStop 
 
 // -------------------------------------------------------------------- leg ----
 
+type LegForm = { notes: string; dep: DateTimeValue; arr: DateTimeValue }
+const LEG_FIELD_LABEL: Record<keyof LegForm, string> = { notes: 'booking notes', dep: 'departure', arr: 'arrival' }
+
 function LegDetails({ leg }: { leg: Leg }) {
   const route = useRoute()
   const { trip } = useTripWorkspace()
@@ -849,23 +892,23 @@ function LegDetails({ leg }: { leg: Leg }) {
   const from = model.stopById.get(leg.from_stop_id)
   const to = model.stopById.get(leg.to_stop_id)
 
-  const formOf = (l: Leg) => ({
-    version: l.version,
+  const formOf = (l: Leg): LegForm => ({
     notes: l.notes ?? '',
     dep: toDateTimeInputs(legDeparture(l), tz),
     arr: toDateTimeInputs(legArrival(l), tz),
   })
-  const [base, setBase] = useState(() => formOf(leg))
-  const [notes, setNotes] = useState(base.notes)
-  const [dep, setDep] = useState<DateTimeValue>(base.dep)
-  const [arr, setArr] = useState<DateTimeValue>(base.arr)
+  const draftState = useFieldDraft<LegForm>(formOf(leg), { dep: sameDT, arr: sameDT })
+  const { form, dirty: dirtyKeys, conflicts } = draftState
+  const { notes, dep, arr } = form
+  const setNotes = (v: string) => draftState.set('notes', v)
+  const setDep = (v: DateTimeValue) => draftState.set('dep', v)
+  const setArr = (v: DateTimeValue) => draftState.set('arr', v)
   const [notesError, setNotesError] = useState<string | undefined>()
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
-
-  // `base.version` is the row version our unsaved notes/times were typed against.
-  const stale = leg.version !== base.version
-  const dirty = notes !== base.notes || !sameDT(dep, base.dep) || !sameDT(arr, base.arr)
+  const dirty = dirtyKeys.length > 0
+  const windows = useParticipationWindows()
+  const participation = legParticipation(leg, windows, tz)
 
   // Live checks on what the form would save.
   const d = fromDateTimeInputs(dep.date, dep.time, tz)
@@ -890,23 +933,11 @@ function LegDetails({ leg }: { leg: Leg }) {
   // Stop -> journey offers fill this form; journey -> stop offers write that stop when clicked.
   const offers = legSyncActions(draft, from, to, tz)
 
-  function reloadLatest() {
-    const next = formOf(leg)
-    setBase(next)
-    setNotes(next.notes)
-    setDep(next.dep)
-    setArr(next.arr)
-    setMessage(null)
-  }
-
   async function chooseMode(mode: TransportMode) {
     if (mode === leg.mode) return
     setMessage(null)
-    const inSync = base.version === leg.version
-    const r = await route.updateLeg(leg, { mode })
+    const r = await route.updateLeg(leg, { mode }, { mode: leg.mode })
     if (!r.ok) setMessage({ kind: 'error', text: r.error })
-    // Our own mode change bumps the row version; only follow it if nothing else changed meanwhile.
-    else if (inSync) setBase((b) => ({ ...b, version: b.version + 1 }))
   }
 
   async function applyOffer(o: SyncAction) {
@@ -932,23 +963,24 @@ function LegDetails({ leg }: { leg: Leg }) {
       return
     }
     setNotesError(undefined)
-    if (intervalError) return
+    if (intervalError || conflicts.length > 0) return
     const changes: LegChanges = {}
-    if (notes !== base.notes) changes.notes = notes.trim() || null
-    if (!sameDT(dep, base.dep)) {
+    if (dirtyKeys.includes('notes')) changes.notes = notes.trim() || null
+    if (dirtyKeys.includes('dep')) {
       changes.departure_at = d.iso
       changes.departure_time_tbd = d.tbd
     }
-    if (!sameDT(arr, base.arr)) {
+    if (dirtyKeys.includes('arr')) {
       changes.arrival_at = a.iso
       changes.arrival_time_tbd = a.tbd
     }
+    if (Object.keys(changes).length === 0) return
     setSaving(true)
-    const r = await route.updateLeg({ ...leg, version: base.version }, changes)
+    const r = await route.updateLeg(leg, changes)
     setSaving(false)
     if (r.ok) {
       setMessage({ kind: 'success', text: 'Saved.' })
-      setBase((b) => ({ version: b.version + 1, notes, dep, arr }))
+      draftState.clear(dirtyKeys)
     } else setMessage({ kind: 'error', text: r.error })
   }
 
@@ -981,14 +1013,7 @@ function LegDetails({ leg }: { leg: Leg }) {
         <p className="mt-2 text-sm text-ink-muted">The mode is saved as soon as you pick it.</p>
       </fieldset>
 
-      {stale && (
-        <Alert variant="info" title="Someone else updated this connection">
-          <p>Saving your notes or times will be refused to avoid overwriting their change.</p>
-          <button type="button" onClick={reloadLatest} className="mt-1 min-h-11 font-semibold text-forest underline">
-            Discard my edits and show the latest
-          </button>
-        </Alert>
-      )}
+      <ConflictNotice kind="connection" fields={conflicts.map((k) => LEG_FIELD_LABEL[k])} onKeepMine={() => conflicts.forEach(draftState.keepMine)} onUseTheirs={() => conflicts.forEach(draftState.useTheirs)} />
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
         <section aria-labelledby="journey-heading" className="flex flex-col gap-3 rounded-md border border-line bg-paper-deep/40 p-3">
           <div>
@@ -1038,11 +1063,19 @@ function LegDetails({ leg }: { leg: Leg }) {
         />
         {message && <Alert variant={message.kind}>{message.text}</Alert>}
         {editable && (
-          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError}>
+          <Button type="submit" loading={saving} disabled={!dirty || route.busy || !!intervalError || conflicts.length > 0}>
             Save notes and times
           </Button>
         )}
       </form>
+
+      <ParticipantSelector
+        kind="leg"
+        participation={participation}
+        editable={editable}
+        busy={route.busy}
+        onChange={(mode, add, remove) => route.setParticipants('leg', leg.id, mode, add, remove)}
+      />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0005) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0007) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -90,8 +90,11 @@ begin
   select id into bob_member from public.trip_members where trip_id = trip and user_id = bob;
   assert (select role::text from public.trip_members where id = bob_member) = 'member',
     'CHECK 16 failed: joiner did not become a plain member';
-  assert (select joined_at is not null and participates_from = joined_at from public.trip_members where id = bob_member),
-    'CHECK 17 failed: join time not recorded';
+  -- Phase 6: in a planning trip the default physical start is the planned trip start.
+  assert (select joined_at is not null
+                 and participates_from = (t.start_date::timestamp at time zone t.timezone)
+          from public.trip_members m join public.trips t on t.id = m.trip_id where m.id = bob_member),
+    'CHECK 17 failed: join time not recorded or participation default wrong';
   assert (select affected from pg_temp.run_as(bob, format('select * from public.trips where id = %L', trip))) = 1,
     'CHECK 18 failed: a member cannot read their trip';
 
@@ -348,6 +351,105 @@ begin
   assert (select err from pg_temp.run_as(bob, format(
       'select public.timing_in_order(%L, now(), false, now(), false)', trip))) ilike '%permission denied%',
     'CHECK 67 failed: clients can call the internal timing helper';
+end;
+$$;
+
+-- -------------------------------------------- Phase 6: participation ----
+-- Requires migration 0006.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob   uuid := gen_random_uuid();
+  eve   uuid := gen_random_uuid();
+  trip  uuid;
+  trip2 uuid;
+  code  text;
+  dest  uuid;
+  leg1  uuid;
+  bob_m uuid;
+  ali_m uuid;
+  foreign_m uuid;
+  v_from timestamptz;
+begin
+  insert into auth.users (id, email) values
+    (alice, 'verify6-alice@example.invalid'),
+    (bob,   'verify6-bob@example.invalid'),
+    (eve,   'verify6-eve@example.invalid');
+
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  trip  := public.create_trip('__verify_participation__', 'Patna', 'Manali', '2026-12-15', '2026-12-20');
+  trip2 := public.create_trip('__verify_participation_2__', 'Patna', 'Goa', '2026-12-15', '2026-12-20');
+  perform public.ensure_route(trip);
+  reset role;
+  select join_code into code from public.trips where id = trip;
+  perform set_config('request.jwt.claim.sub', bob::text, true);
+  set local role authenticated;
+  perform public.join_trip(code);
+  reset role;
+
+  select id into dest from public.stops where trip_id = trip and anchor = 'destination';
+  select id into leg1 from public.legs where trip_id = trip and to_stop_id = dest;
+  select id, participates_from into bob_m, v_from from public.trip_members where trip_id = trip and user_id = bob;
+  select id into ali_m from public.trip_members where trip_id = trip and user_id = alice;
+  select id into foreign_m from public.trip_members where trip_id = trip2 and user_id = alice;
+
+  assert v_from = ('2026-12-15'::timestamp at time zone 'Asia/Kolkata'),
+    'CHECK 68 failed: a planning-trip joiner does not default to the planned trip start';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.set_participation(%L, now(), null, null, null, %L, null)', bob_m, v_from))) ilike '%not_trip_admin%',
+    'CHECK 69 failed: a member changed their own official participation';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.trip_members set participates_until = now() + interval ''1 day'' where id = %L', bob_m))) ilike '%permission denied%',
+    'CHECK 70 failed: a member wrote participation columns directly';
+  assert (select err from pg_temp.run_as(alice, format(
+      'select public.set_participation(%L, %L, %L, %L, null, %L, null)',
+      bob_m, '2026-12-16T10:00:00+05:30', '2026-12-16T09:00:00+05:30', dest, v_from))) ilike '%invalid_participation%',
+    'CHECK 71 failed: a participation end before its start was accepted';
+  assert (select err from pg_temp.run_as(alice, format(
+      'select public.set_participation(%L, %L, %L, %L, null, %L, null)',
+      bob_m, '2026-12-16T10:00:00+05:30', '2026-12-19T10:00:00+05:30', dest, v_from))) is null,
+    'CHECK 72 failed: an admin could not set a late join + early leave';
+  assert (select status = 'active' and role = 'member' from public.trip_members where id = bob_m),
+    'CHECK 73 failed: physically leaving changed workspace status or role';
+  assert (select affected from pg_temp.run_as(bob, format('select id from public.trips where id = %L', trip))) = 1,
+    'CHECK 74 failed: an early leaver lost read access';
+  assert (select err from pg_temp.run_as(alice, format(
+      'select public.set_participants(''stop'', %L, ''selected'', array[%L]::uuid[])', dest, foreign_m))) ilike '%invalid_participants%',
+    'CHECK 75 failed: a participant from another trip was accepted';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.set_participants(''leg'', %L, ''selected'', array[%L, %L]::uuid[])', leg1, ali_m, bob_m))) is null,
+    'CHECK 76 failed: a member could not choose journey participants';
+  assert (select err from pg_temp.run_as(eve, format(
+      'select public.set_participants(''stop'', %L, ''all'')', dest))) ilike '%stop_not_found%',
+    'CHECK 77 failed: an outsider could edit stop participants';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.stops set participant_ids = array[%L]::uuid[] where id = %L', bob_m, dest))) ilike '%permission denied%',
+    'CHECK 78 failed: participants were writable without the RPC';
+  assert (select err from pg_temp.run_as(bob, format('select public.start_trip(%L)', trip))) ilike '%not_trip_admin%',
+    'CHECK 79 failed: a member could start the trip';
+  assert (select err from pg_temp.run_as(alice, format('select public.start_trip(%L)', trip))) is null,
+    'CHECK 80 failed: the admin could not start the trip';
+  -- (a separate statement: a statement cannot see changes made by functions it calls)
+  assert (select status = 'ongoing' and started_at is not null from public.trips where id = trip),
+    'CHECK 80b failed: starting the trip did not record status / started_at';
+  assert (select err from pg_temp.run_as(eve, format(
+      'select public.update_stop_fields(%L, ''{"name":"x"}'', ''{"name":"Manali"}'')', dest))) ilike '%stop_not_found%',
+    'CHECK 81 failed: an outsider could edit a stop through update_stop_fields';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.update_stop_fields(%L, ''{"order_key":"a"}'', ''{"order_key":"V"}'')', dest))) ilike '%invalid_fields%',
+    'CHECK 82 failed: update_stop_fields accepted a structural column';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.fields_conflicting(''{}''::jsonb, ''{}''::jsonb, ''{}''::jsonb, ''{}'', ''{}'') from public.trips where id = %L', trip)))
+      ilike '%permission denied%',
+    'CHECK 83 failed: clients can call the internal conflict helper';
+
+  -- 0007: exactly one trip_members -> profiles foreign key, or the client's
+  -- profiles(display_name) embed is ambiguous in the REST API (PGRST201).
+  assert (select count(*) from pg_constraint
+          where contype = 'f' and conrelid = 'public.trip_members'::regclass
+            and confrelid = 'public.profiles'::regclass) = 1,
+    'CHECK 84 failed: trip_members has more than one foreign key to profiles (apply 0007)';
 end;
 $$;
 

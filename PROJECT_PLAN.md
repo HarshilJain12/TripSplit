@@ -230,6 +230,14 @@ Sharing the link grants edit access to anyone holding it. `[PROPOSED]` Admins ca
 
 **Default expense eligibility** = members whose `[participates_from, participates_until)` contains the expense's `occurred_at` ∩ participants selected on the linked stop/leg (if any). The result is only a *suggestion* in the form; what the user submits is stored as persistent allocations.
 
+`[AGREED — confirmed in Phase 6, 2026-12-08]` (owner's Phase 6 brief; implementation in `PROGRESS.md` §4d):
+- `status` = workspace access only; physically leaving = `participates_until` (leavers keep access, role, balances). Only **admins** set official travel dates (date + time, optional joining/leaving stop; a stop's time is a suggestion, never copied automatically). **No self-leave** (supersedes "admin/self editable" above).
+- Default `participates_from`: planning trip → planned trip start (00:00, trip timezone); ongoing trip → the join moment. Shown as "default, not yet confirmed" until an admin saves.
+- Boundary rule `participates_from <= t < participates_until`; a date-only reference counts only if the whole local day is covered; undated items are tentative. Reference instant: stop arrival (else departure), journey departure (else arrival).
+- Stops/journeys have `participant_mode` "everyone travelling then" vs "only selected people" (fixed list, stable when members join); any active member edits it; including someone outside their dates is admin-only.
+- Advance expenses (booked before use) take eligibility at the moment of use, or beneficiaries are chosen explicitly. Window edits never rewrite stored allocations.
+- Lifecycle: admin "Start the trip" records `started_at`; Close/Reopen arrive with the report (Phase 8).
+
 ---
 
 ## 14. Expense management `[AGREED]`
@@ -452,6 +460,7 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 **Phase 6 — Collaboration, roles, participation** · Depends: 3a, 2.
 - Full RLS/RPC role enforcement, participation editor (admin), self-leave, per-stop/leg participant selection, member status in UI, presence optional (P2).
 - **Accept:** Member cannot change settings/roles/others' participation even by calling the API directly (tested); last admin protected; leaving sets `participates_until`.
+- **Delivered 2026-12-08** (see PROGRESS §4d/§7d): as above except **self-leave was dropped** (owner brief: admin-only travel dates); added Start Trip, field-level conflict merging, sync-status indicator. Presence not built.
 
 **Phase 7 — Expense engine & estimates** · Depends: 6, 7a.
 - `expenses` + `expense_allocations` + RPCs `create_expense`/`update_expense` (version check) / `delete_expense`; quick-add (FAB), ledger with filters; contextual add from node/leg; fixed/advance costs; on-behalf-of payer; eligibility suggestions with explicit/admin override; estimates + trip budget; "record actual from estimate"; DB check that allocations sum to total.

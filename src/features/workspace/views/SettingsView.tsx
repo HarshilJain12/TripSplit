@@ -3,6 +3,7 @@ import { validate, type FieldErrors } from '@/features/auth/schemas'
 import { returnDestination } from '@/features/trips/display'
 import { returnLabelFor, tripSettingsSchema, type TripFieldKey } from '@/features/trips/schemas'
 import { TripDetailsFields, type TripFormValues } from '@/features/trips/TripDetailsFields'
+import { TripLifecycle } from '@/features/workspace/TripLifecycle'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { ViewFrame } from '@/features/workspace/views/ViewFrame'
 import { errorText } from '@/hooks/useAsyncData'
@@ -170,6 +171,9 @@ export default function SettingsView() {
 
   return (
     <ViewFrame chapter="Trip details" title="Settings" intro="The basics every part of the trip is built around.">
+      <div className="mb-5 max-w-2xl">
+        <TripLifecycle />
+      </div>
       {body}
     </ViewFrame>
   )

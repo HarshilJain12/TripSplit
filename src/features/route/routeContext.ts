@@ -21,8 +21,10 @@ export type RouteContextValue = {
   deleteStop: (stopId: string) => Promise<Result>
   moveStop: (stopId: string, direction: 'earlier' | 'later') => Promise<Result>
   setStopSection: (stopId: string, section: RouteSection) => Promise<Result>
-  updateStop: (stop: Stop, changes: StopChanges) => Promise<Result>
-  updateLeg: (leg: Leg, changes: LegChanges) => Promise<Result>
+  /** `expected`: each changed column's value when the user started editing (field-level conflict check). */
+  updateStop: (stop: Stop, changes: StopChanges, expected?: StopChanges) => Promise<Result>
+  updateLeg: (leg: Leg, changes: LegChanges, expected?: LegChanges) => Promise<Result>
+  setParticipants: (kind: 'stop' | 'leg', id: string, mode: 'all' | 'selected', add?: string[], remove?: string[]) => Promise<Result>
   savePositions: (positions: { stop_id: string; dx: number; dy: number }[]) => Promise<Result>
   autoArrange: () => Promise<Result>
 

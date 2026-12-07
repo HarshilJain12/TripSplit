@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router'
 import { ArrowLeft, BarChart3, Map as MapIcon, ReceiptText, Rows3, Settings, UserPlus, Users } from 'lucide-react'
 import { AccountControls } from '@/features/auth/AccountControls'
 import { returnDestination, STATUS_LABEL } from '@/features/trips/display'
+import { SyncIndicator } from '@/features/workspace/SyncIndicator'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { formatDateRange } from '@/lib/format'
 import { buttonClass } from '@/ui/buttonStyles'
@@ -73,6 +74,9 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
           <span className="order-1 shrink-0 font-semibold text-terracotta-deep sm:hidden">{STATUS_LABEL[trip.status]}</span>
           <span className="order-2 shrink-0 font-medium text-ink sm:order-4">
             {active} {active === 1 ? 'member' : 'members'}
+          </span>
+          <span className="order-5 shrink-0">
+            <SyncIndicator />
           </span>
         </p>
       </div>
