@@ -78,7 +78,7 @@ Never share or commit the Supabase **service-role / secret** key or the DB passw
 **New / changed files**
 - Database: `supabase/migrations/0002_…sql` (new); `tests/db/rls.test.ts` (updated 3 assertions, **+14 tests**); `docs/DATABASE.md`.
 - Data layer: `src/services/trips.ts` (rewritten: `listMyTrips`, `getTripWorkspace`, `createTrip`, `previewTrip`, `joinTrip`, `rotateJoinCode`, `setJoinEnabled`, `updateTripSettings`); `src/types/database.ts` (`p_return_label`, `host_name`).
-- Trip logic (pure, tested): `src/features/trips/{schemas,invite,display,currencies,messages}.ts`, `trips.test.ts` (+20 tests).
+- Trip logic (pure, tested): `src/features/trips/{schemas,invite,display,currencies,messages}.ts`, `trips.test.ts` (+17 tests; `format.test.ts` +2). Total new tests this phase: **33** (54 → 87).
 - Trip UI: `src/features/trips/{TripDetailsFields,TripCard,JoinCodeDialog}.tsx`; pages `src/pages/{TripsPage,CreateTripPage,JoinTripPage}.tsx` (`TripWorkspacePage.tsx` deleted).
 - Workspace: `src/features/workspace/{TripWorkspaceLayout,WorkspaceHeader,InviteDialog}.tsx`, `workspaceContext.ts`, `useWorkspaceData.ts`, `views/{Canvas,Timeline,Expenses,Members,Analysis,Settings}View.tsx`, `views/ViewFrame.tsx`.
 - Shared UI: `src/ui/{Dialog,CopyField,SelectField}.tsx`; `src/features/auth/AccountControls.tsx` (extracted from the site header); `src/layouts/AppLayout.tsx` (uses it; brand link now ≥44 px); `src/lib/format.ts` (+`formatInstantDate`, `inclusiveDayCount`, `initialsOf`); `src/App.tsx` (routes).
