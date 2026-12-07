@@ -8,7 +8,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - **Phase 3 (core interactive travel canvas) is implemented and verified** locally (typecheck, lint, 142 tests, build) **and on the hosted Supabase project** (migration 0003 applied by the owner; 43-check live multi-user API run; two-session browser walkthrough). See §7a for exactly what was and was not verified. **Phase 3 is committed locally only — not pushed (needs the owner's OK).**
 - Phase 2 (trips, invitations, workspace shell) is hosted-verified and pushed (`18a093c`); the owner has **not yet personally tested Phase 2 or 3**.
 - Git: local `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (**private**; must be made public before submission).
-- **Nothing is deployed** (no Vercel project yet). Only `http://localhost:5173` is configured as the Supabase Auth Site URL.
+- **Deployed on Vercel (2026-12-07 ~22:50 IST): https://trip-split-olive.vercel.app/** — auto-redeploys on every push to `main`. Supabase Auth Site URL = that URL; redirect list = `https://trip-split-olive.vercel.app/**` + `http://localhost:5173`. Verified: landing, `/login` and deep-link rewrite load with no console errors; signed-out `/trips` redirects to login; **the owner confirmed sign-in works on the live site**. Not yet verified by me on the live site: create trip / canvas / two-user sync (identical code paths were verified locally against the same hosted database). The live site and local dev share one Supabase project, so tester data mixes with dev data.
 
 ### What works in Phase 3 (verified — see §7a)
 - **Canvas** (`/trip/:id`): three continuous dashed chapter regions (Departure / Exploration / Return) whose width follows their stops; stop cards (name, icon, category, timing); connections drawn with a mode-specific lightweight SVG style and a mode badge; "+" at each connection's midpoint opens an Insert dialog (name, category, chapter, and — only when the old connection had mode/time/notes — an explicit choice of which new connection keeps them); "Add stop" toolbar button; zoom −/+/fit, pan, minimap (≥ lg), jump to chapter, Auto Arrange.
@@ -33,7 +33,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - Realtime **reconnect** behaviour (network drop → resubscribe → refetch) was not tested; only live delivery and tab-focus refetch.
 - Hosted `supabase/tests/verify_security.sql` was **not re-run after migrations 0002/0003** (the same script, now with Phase 3 checks 31–47, passes in PGlite; the live API runs cover the surface). **Owner: please run it in the SQL editor; it must end with `ALL SECURITY CHECKS PASSED`.**
 - Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
-- Not deployed to Vercel; the Auth Site URL / redirect list doesn't include a deployed origin yet.
+- Deployed to Vercel (see §1); clipboard copy and real-device touch on the live URL still untested.
 - Invitation **expiry** does not exist (codes are static; replace/disable is the revocation). `join_trip` still has no attempt throttling.
 - Estimated-vs-actual money, expenses, balances, settlement, route data, drag/drop: all later phases by design.
 
@@ -65,9 +65,9 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
 | Supabase project | ✅ migrations **0001, 0002 and 0003 applied**; `verify_security.sql` passed after 0001 (re-run needed); "Confirm email" OFF; `.env.local` written (git-ignored) | Optionally re-run `verify_security.sql` after 0002 |
-| Auth Site URL / redirect | 🟡 `http://localhost:5173` | Add the Vercel URL (Site URL + redirect list) once deployed |
+| Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
-| Vercel project | ❌ | Import repo, preset Vite, add the two `VITE_SUPABASE_*` env vars |
+| Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
 | Anonymous sign-ins / Google OAuth | not attempted | Optional, later |
 
 Never share or commit the Supabase **service-role / secret** key or the DB password.
@@ -239,7 +239,7 @@ Ready. Stops carry `node_type`, `subtype`, `section`, `order_key`, per-row `vers
 ## 10. Recommended next steps
 
 1. Owner: test Phases 2–3 in the browser; OK the push of Phase 3; run `supabase/tests/verify_security.sql` on the hosted project; run the cleanup SQL (§6) before the demo.
-2. Create the Vercel project, set the two env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; smoke-test on the deployed origin (also closes the copy-to-clipboard check).
+2. Smoke-test create-trip, canvas and two-user sync on the live URL (and clipboard copy there); let the friend test.
 3. Phase 4 (groups, node categories polish) — or Phase 7a (finance core, pure TS) in parallel.
 
 ## 11. Time log

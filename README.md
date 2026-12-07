@@ -31,7 +31,7 @@ npm install
 2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, then `0003_route_itinerary.sql`. (The editor warns about "destructive operations" for 0002 because it replaces two functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
-5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development (add your Vercel URL later).
+5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development; for a deployment set it to your Vercel URL and add `https://<your-url>/**` to the redirect list.
 6. **Project Settings → API** (or *Connect*): copy the **Project URL** and the public **anon / publishable** key.
 
 ### 2. Configure the app
@@ -81,6 +81,8 @@ src/
 ```
 
 ## Deployment
+
+**Live app: https://trip-split-olive.vercel.app/**
 
 Vercel: import the repo, framework preset *Vite*, add the two `VITE_SUPABASE_*` environment variables, deploy. `vercel.json` rewrites all paths to the SPA so deep links work.
 
