@@ -412,6 +412,7 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 **Phase 0 — Context & architecture** *(this deliverable)* · Done when: three docs exist, risks and open questions listed, owner confirms G2/G17 and toolchain installs.
 
 **Phase 1 — Scaffold, database foundation, auth, first deploy** · Depends: Node + Git installed; Supabase project; GitHub repo; Vercel project.
+*(Status 2026-12-07: code complete and verified locally; hosted-Supabase verification and Vercel deploy pending — see PROGRESS.md. Confirmed architecture decision: the trusted RPC surface for trips/join/roles/participation/status was implemented in SQL in Phase 1 (no UI), and trips/memberships are write-protected from clients; Phase 2 builds UI on top and extends `create_trip` with the skeleton stops.)*
 - Vite+React+TS, Tailwind, tokens, router, Supabase client, `.env.example`, `vercel.json`.
 - Migration `0001`: `profiles`, `trips`, `trip_members`, RLS helper functions, base policies.
 - Sign up / sign in / sign out, protected routes, session restore, error/loading states.

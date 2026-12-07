@@ -1,0 +1,59 @@
+/*
+ * TripSplit design tokens (V1 "travel journal" identity: ~70% usable app,
+ * ~30% journal personality). Tailwind v4 turns every --color-*, --font-*,
+ * --radius-*, --shadow-* below into both CSS variables and utilities
+ * (bg-paper, text-ink-muted, rounded-md, shadow-card, ...).
+ *
+ * Contrast notes (against paper #F7F3E9):
+ *   ink #303C3A ............ ~10:1   body text
+ *   ink-muted #55625F ...... ~5.4:1  secondary text
+ *   forest #3E6255 ......... ~6:1    links, primary buttons (paper text on it ~6:1)
+ *   terracotta-deep #9A5538  ~5:1    small accent text
+ *   terracotta #B96F50 ..... ~3.5:1  decorative / large text / borders only
+ *   mustard #D4AD68 ........ decorative only; put charcoal text on it
+ */
+@theme {
+  /* --- Surfaces --------------------------------------------------------- */
+  --color-paper: #f7f3e9;          /* page background (warm paper) */
+  --color-paper-deep: #ede6d3;     /* subtle panels, hover on paper */
+  --color-surface: #fffdf7;        /* cards, inputs */
+  --color-line: #ddd3bb;           /* borders, dividers */
+  --color-line-strong: #c6b998;
+
+  /* --- Brand accents ---------------------------------------------------- */
+  --color-forest: #3e6255;         /* primary */
+  --color-forest-deep: #2f4d42;    /* primary hover/active */
+  --color-terracotta: #b96f50;     /* secondary accent (decorative) */
+  --color-terracotta-deep: #9a5538;/* secondary accent as readable text */
+  --color-mustard: #d4ad68;        /* highlight (decorative) */
+
+  /* --- Text ------------------------------------------------------------- */
+  --color-ink: #303c3a;            /* charcoal */
+  --color-ink-muted: #55625f;
+
+  /* --- State colours ---------------------------------------------------- */
+  --color-danger: #a63d2f;
+  --color-danger-soft: #f8e3dd;
+  --color-success-soft: #e1ece5;
+  --color-info-soft: #f3e8c9;
+
+  /* --- Typography ------------------------------------------------------- */
+  --font-serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* --- Shape: restrained radii, not "rounded everything" ---------------- */
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* --- Elevation: paper-on-desk, very light ----------------------------- */
+  --shadow-card: 0 1px 0 rgb(48 60 58 / 0.06), 0 2px 10px -4px rgb(48 60 58 / 0.18);
+  --shadow-pop: 0 2px 0 rgb(48 60 58 / 0.05), 0 12px 28px -12px rgb(48 60 58 / 0.3);
+}
+
+/* Component state tokens (plain CSS variables, usable anywhere) */
+:root {
+  --focus-ring: 2px solid var(--color-forest);
+  --focus-offset: 2px;
+  --min-target: 2.75rem; /* 44px touch target */
+}

@@ -1,0 +1,162 @@
+/**
+ * Hand-written types for the Supabase public schema (migration 0001).
+ * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
+ * available, replace with `supabase gen types typescript` output.
+ */
+
+export type TripRole = 'admin' | 'member'
+export type TripStatus = 'planning' | 'ongoing' | 'completed'
+export type MemberStatus = 'active' | 'left'
+
+type ProfileRow = {
+  id: string
+  display_name: string
+  created_at: string
+  updated_at: string
+}
+
+type TripRow = {
+  id: string
+  name: string
+  origin_label: string
+  destination_label: string
+  return_label: string | null
+  start_date: string // 'YYYY-MM-DD'
+  end_date: string
+  timezone: string
+  currency_code: string
+  status: TripStatus
+  budget_minor: number | null
+  join_code: string
+  join_enabled: boolean
+  created_by: string
+  closed_at: string | null
+  version: number
+  created_at: string
+  updated_at: string
+}
+
+type TripMemberRow = {
+  id: string
+  trip_id: string
+  user_id: string
+  role: TripRole
+  status: MemberStatus
+  joined_at: string
+  participates_from: string
+  participates_until: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type PreviewTripRow = {
+  trip_id: string
+  trip_name: string
+  origin: string
+  destination: string
+  start_date: string
+  end_date: string
+  trip_status: TripStatus
+  active_members: number
+  already_member: boolean
+}
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: ProfileRow
+        // Clients may only update display_name (column grant); rows are created by trigger.
+        Insert: never
+        Update: { display_name?: string }
+        Relationships: []
+      }
+      trips: {
+        Row: TripRow
+        // Created only via the create_trip RPC.
+        Insert: never
+        Update: {
+          name?: string
+          origin_label?: string
+          destination_label?: string
+          return_label?: string | null
+          start_date?: string
+          end_date?: string
+          timezone?: string
+          budget_minor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'trips_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      trip_members: {
+        Row: TripMemberRow
+        // Changed only via RPCs (join_trip, set_member_role, set_member_participation).
+        Insert: never
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: 'trip_members_trip_id_fkey'
+            columns: ['trip_id']
+            isOneToOne: false
+            referencedRelation: 'trips'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'trip_members_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+    }
+    Views: { [_ in never]: never }
+    Functions: {
+      create_trip: {
+        Args: {
+          p_name: string
+          p_origin: string
+          p_destination: string
+          p_start_date: string
+          p_end_date: string
+          p_currency?: string
+          p_timezone?: string
+        }
+        Returns: string
+      }
+      preview_trip: { Args: { p_code: string }; Returns: PreviewTripRow[] }
+      join_trip: { Args: { p_code: string }; Returns: string }
+      rotate_join_code: { Args: { p_trip_id: string }; Returns: string }
+      set_join_enabled: { Args: { p_trip_id: string; p_enabled: boolean }; Returns: undefined }
+      set_member_role: { Args: { p_member_id: string; p_role: TripRole }; Returns: undefined }
+      set_member_participation: {
+        Args: {
+          p_member_id: string
+          p_participates_from: string | null
+          p_participates_until: string | null
+          p_status: MemberStatus
+        }
+        Returns: undefined
+      }
+      set_trip_status: { Args: { p_trip_id: string; p_status: TripStatus }; Returns: undefined }
+    }
+    Enums: {
+      trip_role: TripRole
+      trip_status: TripStatus
+      member_status: MemberStatus
+    }
+    CompositeTypes: { [_ in never]: never }
+  }
+}
+
+export type Profile = ProfileRow
+export type Trip = TripRow
+export type TripMember = TripMemberRow

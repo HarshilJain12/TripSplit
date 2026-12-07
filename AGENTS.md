@@ -92,6 +92,20 @@ Before you write code: read `PROGRESS.md` "Current state" and "Next steps", then
 - Scratch/temporary files go in the session scratchpad, not the repo.
 - No agent memory is used on this project; all continuity lives in the three root documents.
 
+### Commands (Phase 1, confirmed)
+```powershell
+npm install
+npm run dev          # Vite dev server on :5173 (needs .env.local, else shows setup page)
+npm run typecheck    # tsc -b --noEmit
+npm run lint         # eslint .
+npm test             # vitest: unit tests + DB/RLS tests (PGlite, no external services)
+npm run build        # tsc -b && vite build
+```
+Env vars (client): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public anon/publishable key only).
+Migrations: `supabase/migrations/NNNN_*.sql`, forward-only; after applying on the hosted project run `supabase/tests/verify_security.sql`.
+Any change to a migration or RPC must update/extend `tests/db/rls.test.ts` and `docs/DATABASE.md`.
+Data access lives in `src/services/`; pure financial logic goes in `src/domain/` (created in Phase 7a).
+
 ## 10. Handover protocol (so agents can be swapped)
 At the end of every chunk update `PROGRESS.md`:
 1. **Current state** — phase, what works (verified), what's partial.
