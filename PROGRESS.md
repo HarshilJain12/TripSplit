@@ -5,7 +5,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 
 ## 1. Current state
 
-- **Phase 5 (timing, dynamic day partitions, chronological planning) is implemented and verified** locally (typecheck, lint, **209 tests**, build) **and against the hosted Supabase project** (migration **0005 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 11 live API checks; two-session browser run incl. a mobile Timeline edit). See §4c and §7c. **Committed locally only — not pushed, not deployed** (the live site still runs Phase 4; 0005 is already on the hosted DB and is backward compatible with the Phase 4 code).
+- **Phase 5 (timing, dynamic day partitions, chronological planning) is implemented and verified** locally (typecheck, lint, **209 tests**, build) **and against the hosted Supabase project** (migration **0005 applied by the owner, `verify_security.sql` re-run by the owner: passed**; 11 live API checks; two-session browser run incl. a mobile Timeline edit). See §4c and §7c. **Pushed (68b614c) and live on Vercel** since 2026-12-08 ~01:20 IST (migration 0005 was applied on the hosted DB first).
 
 ### What works in Phase 5 (verified — see §7c)
 - **Stop schedule** (details panel, canvas and Timeline): planned arrival and departure as a **date plus an optional time**. A date without a time is saved as *date only* and shown as "Time TBD" (never as midnight). "These timings are tentative" checkbox. Derived duration ("4h stay", "1h 30m stay"; hotels in **nights by calendar date**, "2 nights"). Accommodation fields read "Check-in / arrival" and "Check-out / departure"; no expense is created.
@@ -70,7 +70,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; pushed + deployed) |
 | 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
-| 5 Details panel, timing, day partitions | ✅ done (hosted-verified; committed locally, **not pushed**) |
+| 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
 | 6 Collaboration, roles, participation | ⏳ |
 | 7 Expense engine & estimates | ⏳ |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
@@ -330,7 +330,7 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | **Hosted live API run, 3 accounts** | ✅ **11/11 Phase 5 checks passed**: new columns in `get_route`; Member date-only + tentative + In progress; `invalid_stop_times`; `invalid_leg_times`; overnight journey stays one leg; timing edits keep order + revision; outsider 0 rows; stale version 0 rows; TBD without date rejected; `timing_in_order` not callable; insert on a timed leg keeps it. Two script assertions were **my mistakes, not app bugs**: "trip timezone not client-editable" (it *is* admin-editable by Phase 1 design — `grant update (… timezone …)`; the UI does not expose it) and "14 stops" (the demo has 13). |
 | **Browser, two sessions** (A Asha `localhost`, B Bilal `[::1]`), demo "Manali Diaries" seeded with the brief's schedule | ✅ canvas shows DAY 01…DAY 07 separators (inside "Around Manali" too), card timings, "2 nights", "Time TBD · Tentative", "In progress"/"Completed" badges, overnight chips 23h/13h/12h/+1d, group summaries "16 Dec · Day 2 · 6 stops" / "17–19 Dec · Day 3–5 · 3 stops"; panel: departure date without time → "Time TBD" hint; 2 PM departure before 3:30 PM arrival → inline error + Save disabled; 5 PM + tentative saved → card "3:30 PM–5 PM / 1h 30m stay · Tentative"; status "Completed" one tap, then a notes save (no false conflict); leg "Use Hotel Checkout’s departure" filled 16 Dec 18:00 and saved, offer disappeared; leg → stop "Set Sissu’s departure to 19 Dec · 6 PM" wrote the stop ("9h stay"); **B's API edit made a conflict → A's canvas showed "1 schedule warning" live**, the 18 Dec separator disappeared; warning button opened Solang Valley with the warning; correcting it to "18 Dec, time TBD" cleared the warning live and restored 7 separators; **drag** moved a card (`stop_layout` dx 64/dy 20 only — times, version and revision unchanged); Auto Arrange reset it; A edited Hotel Check-in → **B's Timeline updated live** (08:30 AM); **concurrent edit**: B (phone-size Timeline, bottom sheet) typed 09:00 while A saved 08:45 → B saw "Someone else updated this stop", kept the draft, the save was refused with the reload message |
 | Mobile 375×812 | ✅ no horizontal overflow on the Timeline; time column + cards fit; bottom-sheet panel 75 % height with date/time inputs side by side |
-| Not verified | ⚠️ the live Vercel URL (Phase 5 not pushed); real touch devices; screen reader; non-Chromium browsers (`<button>` inside the Timeline group `<summary>` checked in Chromium only); DST timezones in the UI (unit-tested only for Asia/Kolkata + the existing DST test in `zonedTime.test.ts`) |
+| Not verified | ⚠️ signed-in use of the live Vercel URL (Phase 5 deployed; only the signed-out page and the deployed bundle contents were checked); real touch devices; screen reader; non-Chromium browsers (`<button>` inside the Timeline group `<summary>` checked in Chromium only); DST timezones in the UI (unit-tested only for Asia/Kolkata + the existing DST test in `zonedTime.test.ts`) |
 
 ## 8. Known bugs / limitations / mocks
 
@@ -368,7 +368,7 @@ Ready. Timing is complete and isolated in `src/domain/timing.ts`; the stop/leg t
 
 ## 10. Recommended next steps
 
-1. Owner: approve pushing the Phase 5 commit (0005 is already applied on the hosted DB, so the deploy order is satisfied); then smoke-test the live URL (dates, Timeline).
+1. Owner: smoke-test the live URL while signed in (add a date-only stop → "Time TBD"; check day separators and the day-by-day Timeline). Phase 5 is pushed and deployed; only a signed-out load and the deployed bundle contents were checked by the agent.
 2. Owner: run the cleanup SQL (§6) before the demo/submission.
 3. Phase 6 (collaboration, roles, participation) — only when the owner starts it.
 
@@ -387,3 +387,4 @@ Ready. Timing is complete and isolated in `src/domain/timing.ts`; the stop/leg t
 | 2026-12-07 ~23:45 | Phase 4 implemented, hosted-verified (migration 0004 + verify_security by owner, 16 live checks, two-session browser run); committed locally |
 | 2026-12-07 ~23:55 | Phase 4 pushed and live on Vercel |
 | 2026-12-08 ~01:05 | Phase 5 implemented, hosted-verified (migration 0005 + verify_security by owner, 11 live checks, two-session browser run); committed locally |
+| 2026-12-08 ~01:20 | Phase 5 pushed (68b614c); Vercel redeployed — live bundle contains the Phase 5 code, landing page and deep links load |
