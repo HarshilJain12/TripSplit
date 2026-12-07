@@ -1,21 +1,27 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-07 ~21:05 IST by Claude Code (end of Phase 2)._
+_Last updated: 2026-12-07 ~22:15 IST by Claude Code (end of Phase 3)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 2 (trip creation, invitations, workspace shell) is implemented and verified** locally (typecheck, lint, 87 tests, build) **and on the real hosted Supabase project** (migration 0002 applied; 43-check live API run with three accounts; two-session browser walkthrough). See §7 for exactly what was and was not verified.
-- Phase 1 (foundation, DB, auth) remains verified on the hosted project (35/35 live checks earlier today).
-- Git: local `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (**private**; must be made public before submission). Phase 1 commits are pushed (`ffc21cb`). **Phase 2 is committed locally only — push needs the owner's OK.**
+- **Phase 3 (core interactive travel canvas) is implemented and verified** locally (typecheck, lint, 142 tests, build) **and on the hosted Supabase project** (migration 0003 applied by the owner; 43-check live multi-user API run; two-session browser walkthrough). See §7a for exactly what was and was not verified. **Phase 3 is committed locally only — not pushed (needs the owner's OK).**
+- Phase 2 (trips, invitations, workspace shell) is hosted-verified and pushed (`18a093c`); the owner has **not yet personally tested Phase 2 or 3**.
+- Git: local `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (**private**; must be made public before submission).
 - **Nothing is deployed** (no Vercel project yet). Only `http://localhost:5173` is configured as the Supabase Auth Site URL.
-- "Phase 1.5" is mentioned in the Phase 2 brief but does not exist in the plan; it was read as "Phase 1 + its hosted verification", which is complete.
 
-### What works (verified)
+### What works in Phase 3 (verified — see §7a)
+- **Canvas** (`/trip/:id`): three continuous dashed chapter regions (Departure / Exploration / Return) whose width follows their stops; stop cards (name, icon, category, timing); connections drawn with a mode-specific lightweight SVG style and a mode badge; "+" at each connection's midpoint opens an Insert dialog (name, category, chapter, and — only when the old connection had mode/time/notes — an explicit choice of which new connection keeps them); "Add stop" toolbar button; zoom −/+/fit, pan, minimap (≥ lg), jump to chapter, Auto Arrange.
+- **Details panel** (right side on desktop, bottom sheet on phones): stop (name, category, kind, times in trip timezone, notes, status, earlier/later, move chapter, delete with confirmation) and connection (8 modes incl. "Not decided yet", times, notes). Origin/Destination/Return cannot be deleted or displaced.
+- **Persistence/concurrency**: every structural change is an RPC guarded by the trip's route revision; stale changes are rejected with "Someone else just changed the route…" and the latest route is reloaded; field edits are version-guarded and the panel keeps the user's draft with a banner. Dragging a card writes position only, once, at drag end.
+- **Timeline** shows the same itinerary (chapters, stops, connection mode/times between them).
+- **Live sync** between sessions for insert, delete, mode change, move, drag and Auto Arrange.
+
+### What works from Phases 1–2 (verified earlier)
 - **My Trips** (`/trips`): personalised heading, Create trip / Join trip buttons, empty state, status-grouped postcard cards (name, route incl. return if different, dates, active-member count, Admin/Member role, status, Open trip). Real data only.
 - **Create trip** (`/trips/new`): name, start, destination, dates, currency (default INR), "Return to the starting location" or a custom return destination. Client validation (zod) + server validation; entered data is preserved on error; double-submit guarded (verified with a double click → exactly one trip); creator becomes Admin atomically; lands in the new workspace.
 - **Workspace** (`/trip/:tripId/...`): one shared shell; Canvas (default), Timeline, Expenses, Members, Analysis are child routes, plus `/settings`. Compact header (name, route, dates, status, member count, Invite, admin-only Settings gear, account/log out, back to My trips). Tabs under the header on desktop; fixed bottom tab bar on phones.
-- **Canvas skeleton**: dotted paper grid, three chapter cards (Departure / Exploration / Return) derived **only** from the trip row (`origin_label`, `destination_label`, `return_label ?? origin_label`). No stops are created; nothing is editable; the page says what comes next.
+- _(Phase 2's static canvas skeleton was replaced by the Phase 3 canvas.)_
 - **Invitations**: Invite dialog (link, join code, Copy buttons, "doesn't expire" note). Admins can turn joining off/on and replace the code (revocation). `/join/:code` shows a minimal preview (host, name, route, dates, member count, status) and an explicit **Join this trip** button; handles invalid/replaced/disabled codes, already-member, completed trip, network errors, repeat clicks. Signed-out visitors go to `/login?next=/join/CODE` (or sign-up) and resume after authenticating. "Join trip" on My Trips accepts a bare code (any case, with/without hyphen) or a pasted invite link.
 - **Members view**: avatar initials, name, Admin/Member, "Joined the workspace" date, participation text ("Travelling from …", default = join time per PROJECT_PLAN §13), real active count. No participation editing (Phase 6).
 - **Settings**: admins edit name, origin, destination, return, dates (only changed columns are sent, with a version check against lost updates). Members and completed trips see a read-only view. Currency is displayed but **not editable** (see decisions).
@@ -25,7 +31,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - **Clipboard success path**: the in-app browser pane blocks clipboard writes, so only the "text is selected — press Ctrl+C" fallback was seen. Copy-to-clipboard in a normal Chrome/Edge tab is **untested**.
 - Only one browser engine (the app's built-in Chromium) was used; no Firefox/Safari run.
 - Realtime **reconnect** behaviour (network drop → resubscribe → refetch) was not tested; only live delivery and tab-focus refetch.
-- Hosted `supabase/tests/verify_security.sql` was **not re-run after migration 0002** (the same script passes in PGlite; the live API run covers the 0002 surface). Re-run it in the SQL editor if you want the extra assurance.
+- Hosted `supabase/tests/verify_security.sql` was **not re-run after migrations 0002/0003** (the same script, now with Phase 3 checks 31–47, passes in PGlite; the live API runs cover the surface). **Owner: please run it in the SQL editor; it must end with `ALL SECURITY CHECKS PASSED`.**
 - Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
 - Not deployed to Vercel; the Auth Site URL / redirect list doesn't include a deployed origin yet.
 - Invitation **expiry** does not exist (codes are static; replace/disable is the revocation). `join_trip` still has no attempt throttling.
@@ -39,8 +45,8 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 1 Scaffold, DB foundation, auth, first deploy | ✅ code + hosted Supabase verified; 🟡 **Vercel deploy still pending** |
 | 7a Finance core (pure TS + tests) — *proposed early/parallel* | ⏳ not started |
 | 2 Trip creation, join, workspace shell | ✅ done (hosted-verified; push + deploy pending) |
-| 3a Route data layer + Timeline + structural RPCs + realtime | ⏳ next |
-| 3b Canvas shell | ⏳ |
+| 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; push pending) |
+| 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ⏳ |
 | 5 Details panel, timing, day partitions | ⏳ |
 | 6 Collaboration, roles, participation | ⏳ |
@@ -58,7 +64,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001 and 0002 applied**; `verify_security.sql` passed after 0001; "Confirm email" OFF; `.env.local` written (git-ignored) | Optionally re-run `verify_security.sql` after 0002 |
+| Supabase project | ✅ migrations **0001, 0002 and 0003 applied**; `verify_security.sql` passed after 0001 (re-run needed); "Confirm email" OFF; `.env.local` written (git-ignored) | Optionally re-run `verify_security.sql` after 0002 |
 | Auth Site URL / redirect | 🟡 `http://localhost:5173` | Add the Vercel URL (Site URL + redirect list) once deployed |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ❌ | Import repo, preset Vite, add the two `VITE_SUPABASE_*` env vars |
@@ -100,6 +106,22 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **Invitation flow**: admin/member opens Invite → link `<window.location.origin>/join/CODE` + code. Visitor opens link → (login/sign-up if needed, then back) → `preview_trip` → explicit confirm → `join_trip` (role fixed to `member`, `joined_at = participates_from = now()`, idempotent) → `/trip/:id`. Admin controls: turn joining off/on, replace the code (old link/code stop working immediately).
 
+## 4a. Implemented in Phase 3
+
+**New dependency (declared in README):** `@xyflow/react` 13.0.3 — canvas rendering, pan/zoom, drag. Justification: building a pannable, zoomable, draggable node graph with accessibility and touch support from scratch is far larger than the risk of the dependency; it is used as a *presentation* layer only. All itinerary logic is ours (`src/domain/route.ts`) and database-enforced.
+
+**Migration** `supabase/migrations/0003_route_itinerary.sql` — schema, RPCs, RLS and error codes are documented in `docs/DATABASE.md` ("Migration 0003").
+
+**Code**
+- Pure/tested: `src/domain/{route,layout,transport,zonedTime}.ts` (+ `route.test.ts`, `zonedTime.test.ts`). Order comparison uses code-point comparison (never `localeCompare`) to match the database's `COLLATE "C"`.
+- Data: `src/services/route.ts`; types in `src/types/database.ts`; error messages in `src/features/trips/messages.ts`.
+- UI: `src/features/route/*` (`RouteProvider`, `RouteLayout`, `TravelCanvas`, `StopNode`, `RegionNode`, `LegEdge`, `InsertStopDialog`, `DetailsPanel`, icons, schemas); `src/ui/TextAreaField.tsx`; `CanvasView` and `TimelineView` rewritten; `App.tsx` routes the Canvas lazily.
+- DB tests: `tests/db/route.test.ts` (33), `supabase/tests/verify_security.sql` checks 31–47.
+
+**Ordering vs positioning.** *Itinerary order* = fractional `order_key` on stops (+ the leg chain) and only changes through RPCs. *Visual position* = `stop_layout` offsets from the auto-layout slot, which the layout function derives from the order. Dragging writes only `stop_layout`; Auto Arrange sets offsets to 0; neither touches `order_key`, `section`, legs, times or the route revision. A test enforces this.
+
+**Mutation safety.** No optimistic updates. Structural RPCs lock `trip_routes`, check `expected_revision`, validate invariants (`route_assert_valid`) and roll back on any violation. Field edits send only changed columns with `.eq('version', n)`. Realtime and tab-focus events re-pull one consistent `get_route` snapshot.
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -123,14 +145,35 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-07 | **Phase 2:** targeted Realtime only (that trip's `trips` row + `trip_members`), with refetch on tab focus; no global subscriptions. | Decided |
 | 2026-12-07 | **Phase 2:** workspace uses its own shell (no site footer); view navigation is one `<nav>` — tab row on desktop, bottom tab bar on phones. | Decided |
 | 2026-12-07 | **Phase 2:** no new npm dependencies; native `<dialog>` for modals. | Decided |
+| 2026-12-07 | **Phase 3:** 3a + 3b delivered together (owner's brief). | Decided (owner) |
+| 2026-12-07 | **Phase 3:** revision lives in its own `trip_routes` table, not on `trips`, so itinerary edits don't bump `trips.version` and spuriously conflict Settings edits. | Decided |
+| 2026-12-07 | **Phase 3:** the itinerary is created idempotently by `ensure_route` on first open (not by `create_trip`), matching the Phase 2 decision that `create_trip` creates no stops. Safe under simultaneous opens (verified). | Decided |
+| 2026-12-07 | **Phase 3 deviation:** no `group_id` / group table yet. The `location_group` node type is just a place category now; Phase 4 adds the groups table and the column together. | Decided |
+| 2026-12-07 | **Phase 3:** the three anchor stops' names are kept in two-way sync with `trips.origin_label / destination_label / return_label` by trigger, so Settings and the canvas never disagree. | Decided |
+| 2026-12-07 | **Phase 3:** "Delete" soft-deletes the stop and its two legs and creates a fresh unspecified A→B leg (so the path stays simple). When inserting onto a connection that has info, the user must choose which new leg keeps it (first / second / none). | Decided |
+| 2026-12-07 | **Phase 3:** moving a stop swaps it with its neighbour and adopts the neighbour's chapter; chapters must stay monotonic (departure → exploration → return); anchors cannot be moved or deleted. | Decided |
+| 2026-12-07 | **Phase 3:** on-canvas mode/"+" buttons are counter-scaled up to 2× when zoomed out so touch targets stay ≈ 44 px; the canvas opens at ≥ 55 % zoom (fit-all stays available from the Fit button). | Decided |
+| 2026-12-07 | **Phase 3:** edit rights = any active member (Admin or Member) of a non-completed trip, as briefed. PROJECT_PLAN §12's matrix is unchanged for later phases. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
 **Done 2026-12-07 on the hosted project** — see §7. To re-run the live API script: it lives outside the repo (session scratchpad), so it is not reproducible from the repo; the equivalent DB behaviour is covered by `tests/db/rls.test.ts`.
 
 ### Cleaning up test data on the hosted project
-Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order:
+Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order (the first four statements are new since Phase 3 — route tables also restrict deletes):
 ```sql
+delete from public.stop_layout
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.legs
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.stops
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
+delete from public.trip_routes
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
 delete from public.trip_members
  where user_id in (select id from auth.users where email like 'tripsplit-livetest-%@example.com')
     or trip_id in (select id from public.trips
@@ -139,7 +182,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Do this before the demo/submission so the public project is clean. This SQL has not been executed.
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -158,10 +201,30 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Clipboard copy success | ⚠️ **not verified** (blocked in the embedded browser; fallback message verified) |
 | Realtime reconnect / hosted `verify_security.sql` re-run after 0002 / non-Chromium browsers / screen reader | ⚠️ **not verified** |
 
+## 7a. Phase 3 test results (2026-12-07 evening, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ✅ 0 errors |
+| `npx vitest run` | ✅ 7 files, **142 tests** (88 DB incl. 33 route tests + `verify_security.sql` run; 54 unit incl. 17 route-domain and zoned-time tests) |
+| `npm run build` | ✅ (index 224 kB; lazy CanvasView chunk 279 kB; App 424 kB) |
+| **Hosted live API run, 3 accounts, 43 checks** | ✅ all passed: 3 simultaneous first opens → one itinerary; A inserts / B sees; independent leg modes; version-guarded edit conflict (0 rows); unrelated user C denied everywhere; structural columns and hard delete denied; two parallel inserts on one revision → exactly one wins, other `route_conflict`, retry works; info retention first/second; move/delete/anchor protection; layout save/reset leaves revision and order unchanged; absurd positions rejected; label sync; 34 sequential inserts → valid 40-stop route (`get_route` ≈ 0.9 s, longest `order_key` 4 chars) |
+| **Browser, two sessions (A `localhost`, B `[::1]`)** | ✅ first-open creation; insert via "+" dialog; retention dialog; mode change → train-track style, visible live in the other session; drag → exactly one `set_stop_positions` call per gesture, synced; Auto Arrange synced; move earlier/later; delete with confirmation (A→B reconnected as "not decided"); origin/return panel shows "can't be deleted"; **UI stale-revision test**: dialog open, competing insert made, submit → "Someone else just changed the route…", latest route loaded, dialog kept, retry succeeds; Timeline matches the canvas |
+| 36-stop route (desktop pane) | ✅ 36 nodes / 35 edges rendered; synthetic wheel-zoom stress ≈ 50 fps |
+| Mobile 375×812 | ✅ no horizontal overflow; bottom sheet for details (mode buttons readable, 44 px); bottom tab bar; on-canvas buttons 44 px after counter-scaling fix |
+| Not verified | ⚠️ real touch gestures/pinch on a physical device (emulation sends mouse events); other browsers; screen reader; hosted `verify_security.sql`; true many-client parallel load beyond the 2- and 3-way tests |
+
 ## 8. Known bugs / limitations / mocks
 
-- No known functional bugs in implemented code. **Mocks: none.**
-- The Canvas, Timeline, Expenses and Analysis views are honest placeholders (they say what is missing and show no fabricated data).
+- **Mocks: none.** Phase 3 known issues:
+  - xyflow only draws connections after it has measured the nodes, which needs a *visible* page; in a hidden/background tab connections can be missing until it is shown again (seen only in test tabs; resolves on focus).
+  - Below ~70 % zoom the "+"/mode buttons are counter-scaled (max 2×); at the 20 % minimum zoom they are ≈ 18 px — use the Fit/Jump controls.
+  - Drag positions are saved per gesture; if two people drag the *same* card simultaneously, last write wins (visual only, by design).
+  - Realtime reconnect after a network drop is still unverified (refetch on focus works).
+  - Repeated inserts at the same spot lengthen `order_key`s; no rebalance is implemented (measured: longest key 4 chars after 34 sequential inserts; a 43-stop mixed-ops DB test stays valid).
+  - Several stops cannot be dragged as a group, and drag is mouse/touch only (keyboard users use the panel's earlier/later buttons).
+  - Estimated costs, group nodes, day partitions and check-in/out are not built (Phases 4–5).
+- The Expenses, Members-participation and Analysis views remain honest placeholders where later phases apply.
 - Invites never expire; there is no per-invite revocation; no `join_trip` attempt throttling.
 - `useWorkspaceData` swallows background-refresh errors by design (keeps showing the last good data); a persistent outage is only surfaced on the next explicit load.
 - Two `<dialog>`s can exist on the Members route (layout + view each mount an `InviteDialog`); harmless but slightly redundant.
@@ -169,15 +232,15 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 3
+## 9. Readiness for Phase 4
 
-Ready. The three decisions Phase 3a depends on are settled: single ordered itinerary (no section-boundary stops), canvas sections derived from the trip row for now, and every future table carries `trip_id`. Phase 3a should add the `stops`/`legs` schema (fractional `order_key`, soft delete, `pos_dx/pos_dy`), structural RPCs, and replace `CanvasView`'s body and `TimelineView`'s placeholder list; the workspace shell, context (`useTripWorkspace`), Realtime channel pattern and `Dialog` component are reusable as-is.
+Ready. Stops carry `node_type`, `subtype`, `section`, `order_key`, per-row `version` and soft delete; legs form one DB-enforced path; layout is separate. Phase 4 (location groups) should add a `groups` table and `stops.group_id` in one migration, enforce contiguity inside the existing structural RPCs (under the same revision lock, validated by an extended `route_assert_valid`), and extend `computeLayout` for collapsed groups. `RouteProvider`, `canvasActions`, the Details panel and `InsertStopDialog` are reusable.
 
 ## 10. Recommended next steps
 
-1. Owner: OK the Phase 2 push; run the cleanup SQL (§6) when convenient.
-2. Create the Vercel project, set the two env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; smoke-test `/join/CODE` on the deployed origin (also closes the copy-to-clipboard check in a real browser).
-3. Phase 3a (route data layer + Timeline + realtime) — or Phase 7a (finance core) in parallel.
+1. Owner: test Phases 2–3 in the browser; OK the push of Phase 3; run `supabase/tests/verify_security.sql` on the hosted project; run the cleanup SQL (§6) before the demo.
+2. Create the Vercel project, set the two env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; smoke-test on the deployed origin (also closes the copy-to-clipboard check).
+3. Phase 4 (groups, node categories polish) — or Phase 7a (finance core, pure TS) in parallel.
 
 ## 11. Time log
 
@@ -188,4 +251,5 @@ Ready. The three decisions Phase 3a depends on are settled: single ordered itine
 | 2026-12-07 ~19:30 | Phase 0 docs written; Node, Git installed; repo + remote set; docs pushed |
 | 2026-12-07 ~20:20 | Phase 1 implemented and locally verified |
 | 2026-12-07 ~20:50 | Hosted verification of Phase 1 done; Phase 1 pushed |
-| 2026-12-07 ~21:05 | Phase 2 implemented, hosted-verified; committed locally |
+| 2026-12-07 ~21:05 | Phase 2 implemented, hosted-verified; committed locally (later pushed) |
+| 2026-12-07 ~22:15 | Phase 3 implemented, hosted-verified (migration 0003, 43 live checks, two-session browser run); committed locally |

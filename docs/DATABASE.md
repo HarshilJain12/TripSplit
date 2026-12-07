@@ -1,4 +1,4 @@
-# Database design (Phases 1–2)
+# Database design (Phases 1–3)
 
 Source of truth: [`supabase/migrations/`](../supabase/migrations). Product context: `PROJECT_PLAN.md` §12–§14, §25.1.
 
@@ -83,6 +83,39 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
 * **Invitations** are the existing static join code (rotatable, disable-able by admins). They do not expire and there is no per-invite revocation: replacing or disabling the code is the revocation. The invite URL is `<app origin>/join/<CODE>`, built client-side from `window.location.origin`.
 * **Trip settings** need no RPC: admins `UPDATE` only changed columns (`name`, `origin_label`, `destination_label`, `return_label`, `start_date`, `end_date`) guarded by `.eq('version', loadedVersion)` for lost-update detection; RLS rejects everyone else. **Currency is not client-editable.** A later phase adds a currency RPC that refuses once any expense exists.
 
+## Migration 0003 (Phase 3): route itinerary, legs and canvas layout
+
+**Tables** (all carry `trip_id`; RLS enabled; members of the trip can `SELECT`; clients cannot `INSERT`/`DELETE`):
+
+| Table | Purpose | Key points |
+|---|---|---|
+| `trip_routes` | one row per trip | `revision bigint`. Every structural RPC locks this row (`FOR UPDATE`) and requires `p_expected_revision = revision`, then bumps it. Optimistic concurrency without a whole-document write. |
+| `stops` | the itinerary | `name`, `node_type` (`location_group`, `transit`, `accommodation`, `activity`), `subtype`, `section` (`departure`/`exploration`/`return`), `anchor` (`origin`/`destination`/`return`, unique among live rows), `order_key text COLLATE "C"` (fractional index, base-62, via `route_key_between(a,b)`), `arrival_at`, `departure_at`, `notes`, `status`, `version`, `deleted_at`. Partial unique index on live `(trip_id, order_key)`. |
+| `legs` | connection between two consecutive stops | `from_stop_id`, `to_stop_id` (composite FKs `(trip_id, id)` so a leg can never cross trips), `mode` (`unspecified`, `car`, `bus`, `train`, `flight`, `bike`, `walk`, `metro`), `departure_at`, `arrival_at`, `notes`, `version`, `deleted_at`. Partial unique indexes on live `from_stop_id` and live `to_stop_id` ⇒ the live legs always form one simple path. |
+| `stop_layout` | visual position | `dx, dy` = offset from the auto-layout slot. Never read for order, time or eligibility. Changing it does **not** bump the revision. |
+
+**Direct client writes** (column-level `UPDATE` grants, allowed for active members of a non-completed trip, via `can_edit_route`): `stops` → `name, node_type, subtype, notes, arrival_at, departure_at, status`; `legs` → `mode, notes, departure_at, arrival_at`. The UI always adds `.eq('version', n)`; no row matched = someone else changed it (conflict). Structural columns (`order_key`, `section`, `anchor`, FKs, `deleted_at`) are not grantable.
+
+**RPCs** (`SECURITY DEFINER`, `search_path = ''`, check `auth.uid()` membership and trip status first; `get_route` is `SECURITY INVOKER` so RLS applies):
+
+* `ensure_route(trip)` — idempotent, lock-based. Creates Origin → Destination → Return with two `unspecified` legs. Safe when several members open a new trip simultaneously (verified: 3 parallel calls → one itinerary).
+* `get_route(trip)` → one `jsonb` snapshot `{revision, stops, legs, layout}` (consistent read).
+* `insert_stop(trip, expected_revision, name, type, subtype, section, after_stop_id, keep_info_on)` — inserts X between A and B: soft-deletes the old A→B leg, creates fresh A→X and X→B legs; `keep_info_on` (`'first'`/`'second'`/null) says which new leg inherits the old leg's mode/times/notes (explicit, never silent).
+* `delete_stop` — soft-deletes the stop and its two legs and creates a fresh `unspecified` A→B leg. Origin/Destination/Return are protected (`anchor_protected`). Expenses are never touched (Phase 7 rule).
+* `move_stop(trip, expected_revision, stop, direction)` — swaps with the neighbour (legs are re-pointed, not recreated); the moved stop adopts the neighbour's section; anchors cannot be displaced (`move_blocked`).
+* `set_stop_section` — only to a section compatible with its neighbours (order stays monotonic across departure → exploration → return).
+* `set_stop_positions(trip, [{stop_id,dx,dy}])` — batch layout save; `reset_layout(trip)` — Auto Arrange (sets offsets to 0 rather than deleting, so realtime sees it). Neither changes the itinerary or revision.
+* Every structural RPC calls `route_assert_valid` before returning (single path, anchors present, order keys strictly increasing, sections monotonic); a violation raises `route_corrupt` and rolls back.
+* A trigger keeps the three anchor stops' names and `trips.origin_label / destination_label / return_label` in step both ways.
+
+**Error codes added:** `route_conflict`, `route_not_initialized`, `stop_not_found`, `anchor_protected`, `move_blocked`, `invalid_section`, `invalid_position`, `invalid_name`, `invalid_leg_info_target`, `invalid_direction`, `invalid_positions`, `route_corrupt` (plus the existing `not_trip_member`, `trip_completed`). Mapped to human messages in `src/features/trips/messages.ts`; `route_conflict` / `stop_not_found` set `TripServiceError.conflict`.
+
+**Realtime:** `stops`, `legs`, `stop_layout`, `trip_routes` are added to the publication; the client subscribes with a `trip_id=eq.<id>` filter and re-pulls one `get_route` snapshot (250 ms debounce, plus refetch on tab focus).
+
+**Why `trip_routes` and not a column on `trips`:** bumping a revision on every insert would bump `trips.version` and spuriously conflict Settings edits.
+
+**Tests:** `tests/db/route.test.ts` (33 tests) and checks 31–47 of `supabase/tests/verify_security.sql`.
+
 ## Migration strategy
 
 * Forward-only, numbered files: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration; add a new one.
@@ -91,7 +124,7 @@ Principle: **clients can read; only trusted functions write anything sensitive.*
   `ALL SECURITY CHECKS PASSED`. It rolls back everything it creates.
 * The same migrations and the same verification script run locally in `npm test` against an in-process Postgres
   (PGlite) with the Supabase roles/`auth.uid()` emulated (`tests/db/`).
-* Phase 2 (0002) did **not** add skeleton stops: the canvas sections are derived in the UI from the trip row. The route schema (`stops`/`legs`) arrives with Phase 3a.
+* Phase 2 (0002) did **not** add skeleton stops: the canvas sections are derived in the UI from the trip row. The route schema (`stops`/`legs`/`stop_layout`/`trip_routes`) arrived with migration 0003 (Phase 3).
 
 ## Known limitations (documented, accepted for now)
 

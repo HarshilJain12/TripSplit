@@ -1,105 +1,83 @@
-import { Fragment } from 'react'
-import { MapPin } from 'lucide-react'
-import { journeySections, type JourneySection } from '@/features/trips/display'
-import { useTripWorkspace } from '@/features/workspace/workspaceContext'
-import { formatDate } from '@/lib/format'
-
-function PlaceCard({ eyebrow, place, note }: { eyebrow: string; place: string; note?: string | undefined }) {
-  return (
-    <div className="flex items-start gap-3 rounded-md border border-line bg-paper px-3.5 py-3 shadow-card">
-      <MapPin className="mt-0.5 size-5 shrink-0 text-terracotta" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-terracotta-deep">{eyebrow}</p>
-        <p className="break-words font-serif text-lg font-semibold leading-snug">{place}</p>
-        {note && <p className="text-sm text-ink-muted">{note}</p>}
-      </div>
-    </div>
-  )
-}
-
-/** Neutral, deliberately inert connector: the mode of travel is not modelled yet. */
-function NeutralConnector() {
-  return (
-    <div className="flex items-center gap-3 pl-[1.15rem]" aria-hidden="true">
-      <div className="h-10 border-l-2 border-dashed border-line-strong" />
-      <p className="text-xs text-ink-muted">Mode of travel not set</p>
-    </div>
-  )
-}
-
-function SectionColumn({ section, startDate, endDate }: { section: JourneySection; startDate: string; endDate: string }) {
-  const headingId = `canvas-${section.key}`
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="w-[19rem] shrink-0 rounded-lg border border-line bg-surface/90 p-5 shadow-card md:w-[23rem]"
-    >
-      <p className="chapter text-sm">{section.chapter}</p>
-      <h2 id={headingId} className="text-2xl">
-        {section.title}
-      </h2>
-      <p className="text-sm text-ink-muted">{section.blurb}</p>
-
-      <div className="mt-5 flex flex-col gap-1">
-        {section.key === 'departure' && (
-          <>
-            <PlaceCard eyebrow="Starting from" place={section.from} note={`Trip begins ${formatDate(startDate)}`} />
-            <NeutralConnector />
-            <PlaceCard eyebrow="Arriving at" place={section.to} />
-          </>
-        )}
-        {section.key === 'exploration' && (
-          <>
-            <PlaceCard eyebrow="Based in" place={section.from} />
-            <div className="mt-3 rounded-md border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-muted">
-              Stops, stays and activities will appear here.
-            </div>
-          </>
-        )}
-        {section.key === 'return' && (
-          <>
-            <PlaceCard eyebrow="Leaving" place={section.from} />
-            <NeutralConnector />
-            <PlaceCard eyebrow="Returning to" place={section.to} note={`Trip ends ${formatDate(endDate)}`} />
-          </>
-        )}
-      </div>
-    </section>
-  )
-}
+import { useCallback, useState } from 'react'
+import { X } from 'lucide-react'
+import { DetailsPanel } from '@/features/route/DetailsPanel'
+import { InsertStopDialog, type InsertTarget } from '@/features/route/InsertStopDialog'
+import { useRoute } from '@/features/route/routeContext'
+import { TravelCanvas, type Selection } from '@/features/route/TravelCanvas'
+import { Alert } from '@/ui/Alert'
 
 /**
- * Phase 2 canvas skeleton: three chapters, derived purely from the trip row.
- * No stops are created and nothing here is editable yet; the interactive
- * canvas (single ordered itinerary, groups, connectors) replaces this body.
+ * The interactive journey canvas. All data comes from the shared route
+ * (RouteProvider, mounted by RouteLayout); this component only holds UI state:
+ * what is selected, which dialog is open, and a transient notice.
  */
 export default function CanvasView() {
-  const { trip } = useTripWorkspace()
-  const sections = journeySections(trip)
+  const route = useRoute()
+  const [selection, setSelection] = useState<Selection>(null)
+  const [insertTarget, setInsertTarget] = useState<InsertTarget>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ stopId: string; nonce: number } | null>(null)
+
+  const select = useCallback((s: Selection) => {
+    setNotice(null)
+    setSelection(s)
+  }, [])
+  const insertAfter = useCallback((stopId: string) => setInsertTarget({ kind: 'after', stopId }), [])
+  const addStop = useCallback(() => setInsertTarget({ kind: 'section' }), [])
+  const closeInsert = useCallback(() => setInsertTarget(null), [])
+  const inserted = useCallback((stopId: string) => {
+    setSelection({ kind: 'stop', id: stopId })
+    setFocus((f) => ({ stopId, nonce: (f?.nonce ?? 0) + 1 }))
+  }, [])
+
+  const hint = route.canEdit
+    ? 'Use + on a connection to insert a stop. Drag a card to tidy the layout — it never changes the itinerary order.'
+    : 'You can view this trip but not change it.'
 
   return (
-    <div className="flex h-full flex-col">
-      <p className="shrink-0 border-b border-line bg-info-soft/70 px-4 py-1.5 text-xs text-ink sm:py-2 sm:text-sm">
-        A first look at your journey, drawn from the trip details. Stops, transport and activities come in the next
-        update; on a phone the Timeline will be the easier way to follow it.
-      </p>
-      <div
-        role="region"
-        aria-label="Trip canvas — scrolls sideways"
-        tabIndex={0}
-        className="bg-dots min-h-0 flex-1 overflow-auto"
-      >
-        <div className="flex min-h-full w-max items-start p-5 md:p-10">
-          {sections.map((s, i) => (
-            <Fragment key={s.key}>
-              <SectionColumn section={s} startDate={trip.start_date} endDate={trip.end_date} />
-              {i < sections.length - 1 && (
-                <div aria-hidden="true" className="mt-32 w-8 shrink-0 border-t-2 border-dashed border-line-strong md:w-12" />
-              )}
-            </Fragment>
-          ))}
+    <div className="flex h-full min-h-0 flex-col">
+      <p className="shrink-0 border-b border-line bg-info-soft/70 px-4 py-1.5 text-xs text-ink sm:text-sm">{hint}</p>
+      {notice && (
+        <div className="relative shrink-0 border-b border-line px-3 py-2">
+          <Alert variant="error">
+            <div className="flex items-start justify-between gap-2">
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss"
+                className="-my-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-danger/10"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </Alert>
         </div>
+      )}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          <TravelCanvas
+            selection={selection}
+            onSelect={select}
+            onInsertAfter={insertAfter}
+            onAddStop={addStop}
+            onNotice={setNotice}
+            focus={focus}
+          />
+        </div>
+        {selection && (
+          <aside
+            aria-label="Details"
+            className={
+              'absolute inset-x-0 bottom-0 z-20 max-h-[68%] overflow-hidden rounded-t-lg border-t border-line-strong bg-paper shadow-pop ' +
+              'md:static md:z-auto md:max-h-none md:w-[22rem] md:shrink-0 md:rounded-none md:border-l md:border-t-0 md:shadow-none'
+            }
+          >
+            <DetailsPanel selection={selection} onClose={() => setSelection(null)} />
+          </aside>
+        )}
       </div>
+      <InsertStopDialog target={insertTarget} onClose={closeInsert} onInserted={inserted} />
     </div>
   )
 }

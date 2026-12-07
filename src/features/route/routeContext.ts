@@ -1,0 +1,36 @@
+import { createContext, useContext } from 'react'
+import type { Leg, RouteModel, RouteSection, RouteSnapshot, Stop } from '@/domain/route'
+import type { InsertStopInput, LegChanges, StopChanges } from '@/services/route'
+
+/** Every mutation resolves to this: the UI shows `error` inline, never throws. */
+export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
+
+export type RouteContextValue = {
+  tripId: string
+  status: 'loading' | 'ready' | 'error'
+  error: string | null
+  snapshot: RouteSnapshot | null
+  model: RouteModel | null
+  /** Active member of a trip that is not completed. UI hint only; the database enforces it. */
+  canEdit: boolean
+  /** A write is in flight. Controls disable themselves so nothing is double-submitted. */
+  busy: boolean
+  retry: () => void
+
+  insertStop: (input: InsertStopInput) => Promise<Result<string>>
+  deleteStop: (stopId: string) => Promise<Result>
+  moveStop: (stopId: string, direction: 'earlier' | 'later') => Promise<Result>
+  setStopSection: (stopId: string, section: RouteSection) => Promise<Result>
+  updateStop: (stop: Stop, changes: StopChanges) => Promise<Result>
+  updateLeg: (leg: Leg, changes: LegChanges) => Promise<Result>
+  savePositions: (positions: { stop_id: string; dx: number; dy: number }[]) => Promise<Result>
+  autoArrange: () => Promise<Result>
+}
+
+export const RouteContext = createContext<RouteContextValue | null>(null)
+
+export function useRoute(): RouteContextValue {
+  const ctx = useContext(RouteContext)
+  if (!ctx) throw new Error('useRoute must be used inside <RouteProvider>')
+  return ctx
+}

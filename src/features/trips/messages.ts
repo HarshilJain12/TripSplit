@@ -17,6 +17,19 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
   if (has('invalid_join_code')) return 'That invitation isn’t valid. It may have been turned off or replaced with a new one.'
   if (has('trip_completed')) return 'This trip has been completed, so it can’t be changed or joined.'
   if (has('not_trip_admin')) return 'Only trip admins can do that.'
+  // Route / itinerary (migration 0003)
+  if (has('route_conflict')) {
+    return 'Someone else just changed the route, so this change was not applied. The latest route has been loaded — please try again.'
+  }
+  if (has('not_trip_member')) return 'Only active members of this trip can change the route.'
+  if (has('anchor_protected')) return 'The start, main destination and return point can’t be moved or deleted.'
+  if (has('move_blocked')) return 'That stop can’t move any further in that direction.'
+  if (has('invalid_section')) return 'That chapter isn’t possible here — chapters must stay in order: Departure, Exploration, Return.'
+  if (has('invalid_position')) return 'A stop can’t be placed there.'
+  if (has('invalid_name')) return 'Give the stop a name (up to 120 characters).'
+  if (has('stop_not_found')) return 'That stop was just removed by someone else.'
+  if (has('route_not_initialized')) return 'The route isn’t set up yet. Reload the page.'
+  if (has('route_corrupt')) return 'That change would have broken the route, so it was cancelled. Nothing was saved.'
   if (has('not_authenticated') || error?.code === '28000') return 'Your session has expired. Please log in again.'
   if (error?.code === '42501' || has('permission denied') || has('row-level security')) {
     return 'You don’t have permission to do that.'
@@ -29,12 +42,16 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
 
 /** Thrown by data-access functions so the UI can show `.message` directly. */
 export class TripServiceError extends Error {
-  constructor(message: string) {
+  /** True when the server rejected the call because our copy of the route was stale. */
+  readonly conflict: boolean
+  constructor(message: string, conflict = false) {
     super(message)
     this.name = 'TripServiceError'
+    this.conflict = conflict
   }
 }
 
 export function failWith(error: DbError): never {
-  throw new TripServiceError(tripErrorMessage(error))
+  const text = `${error.message ?? ''} ${error.details ?? ''}`
+  throw new TripServiceError(tripErrorMessage(error), text.includes('route_conflict') || text.includes('stop_not_found'))
 }

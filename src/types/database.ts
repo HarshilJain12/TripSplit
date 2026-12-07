@@ -1,8 +1,18 @@
 /**
- * Hand-written types for the Supabase public schema (migrations 0001–0002).
+ * Hand-written types for the Supabase public schema (migrations 0001–0003).
  * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
  * available, replace with `supabase gen types typescript` output.
  */
+import type {
+  LayoutOffset,
+  Leg as LegRow,
+  RouteSection,
+  RouteSnapshot,
+  Stop as StopRow,
+  StopStatus,
+  StopType,
+  TransportMode,
+} from '@/domain/route'
 
 export type TripRole = 'admin' | 'member'
 export type TripStatus = 'planning' | 'ongoing' | 'completed'
@@ -96,6 +106,35 @@ export type Database = {
           },
         ]
       }
+      // Phase 3 (migration 0003). Clients may UPDATE only the listed columns; every
+      // structural change goes through an RPC (see Functions below).
+      stops: {
+        Row: StopRow
+        Insert: never
+        Update: {
+          name?: string
+          node_type?: StopType
+          subtype?: string | null
+          notes?: string | null
+          arrival_at?: string | null
+          departure_at?: string | null
+          status?: StopStatus
+        }
+        Relationships: []
+      }
+      legs: {
+        Row: LegRow
+        Insert: never
+        Update: {
+          mode?: TransportMode
+          notes?: string | null
+          departure_at?: string | null
+          arrival_at?: string | null
+        }
+        Relationships: []
+      }
+      stop_layout: { Row: LayoutOffset & { trip_id: string }; Insert: never; Update: never; Relationships: [] }
+      trip_routes: { Row: { trip_id: string; revision: number }; Insert: never; Update: never; Relationships: [] }
       trip_members: {
         Row: TripMemberRow
         // Changed only via RPCs (join_trip, set_member_role, set_member_participation).
@@ -149,6 +188,38 @@ export type Database = {
         Returns: undefined
       }
       set_trip_status: { Args: { p_trip_id: string; p_status: TripStatus }; Returns: undefined }
+      get_route: { Args: { p_trip_id: string }; Returns: RouteSnapshot }
+      ensure_route: { Args: { p_trip_id: string }; Returns: { revision: number; created: boolean } }
+      insert_stop: {
+        Args: {
+          p_trip_id: string
+          p_expected_revision: number
+          p_name: string
+          p_type?: StopType
+          p_subtype?: string | null
+          p_section?: RouteSection | null
+          p_after_stop_id?: string | null
+          p_keep_info_on?: 'first' | 'second'
+        }
+        Returns: { stop_id: string; revision: number }
+      }
+      delete_stop: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_stop_id: string }
+        Returns: { revision: number }
+      }
+      move_stop: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_stop_id: string; p_direction: 'earlier' | 'later' }
+        Returns: { revision: number }
+      }
+      set_stop_section: {
+        Args: { p_trip_id: string; p_expected_revision: number; p_stop_id: string; p_section: RouteSection }
+        Returns: { revision: number }
+      }
+      set_stop_positions: {
+        Args: { p_trip_id: string; p_positions: { stop_id: string; dx: number; dy: number }[] }
+        Returns: number
+      }
+      reset_layout: { Args: { p_trip_id: string }; Returns: number }
     }
     Enums: {
       trip_role: TripRole

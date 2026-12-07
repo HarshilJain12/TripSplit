@@ -1,9 +1,10 @@
+import { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { GuestOnlyRoute, ProtectedRoute } from '@/features/auth/RouteGuards'
+import RouteLayout from '@/features/route/RouteLayout'
 import TripWorkspaceLayout from '@/features/workspace/TripWorkspaceLayout'
 import AnalysisView from '@/features/workspace/views/AnalysisView'
-import CanvasView from '@/features/workspace/views/CanvasView'
 import ExpensesView from '@/features/workspace/views/ExpensesView'
 import MembersView from '@/features/workspace/views/MembersView'
 import SettingsView from '@/features/workspace/views/SettingsView'
@@ -17,6 +18,9 @@ import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignupPage from '@/pages/SignupPage'
 import TripsPage from '@/pages/TripsPage'
+
+// The canvas pulls in React Flow, so it loads only when a trip's canvas is opened.
+const CanvasView = lazy(() => import('@/features/workspace/views/CanvasView'))
 
 export default function App() {
   return (
@@ -45,13 +49,18 @@ export default function App() {
           {/* The trip workspace has its own compact shell (no site footer) so the canvas gets the space. */}
           <Route element={<ProtectedRoute />}>
             <Route path="/trip/:tripId" element={<TripWorkspaceLayout />}>
-              <Route index element={<CanvasView />} />
-              <Route path="timeline" element={<TimelineView />} />
+              {/* Canvas and Timeline share one RouteProvider: the same persisted itinerary. */}
+              <Route element={<RouteLayout />}>
+                <Route index element={<CanvasView />} />
+                <Route path="timeline" element={<TimelineView />} />
+              </Route>
               <Route path="expenses" element={<ExpensesView />} />
               <Route path="members" element={<MembersView />} />
               <Route path="analysis" element={<AnalysisView />} />
               <Route path="settings" element={<SettingsView />} />
-              <Route path="*" element={<CanvasView />} />
+              <Route element={<RouteLayout />}>
+                <Route path="*" element={<CanvasView />} />
+              </Route>
             </Route>
           </Route>
         </Routes>
@@ -59,3 +68,4 @@ export default function App() {
     </BrowserRouter>
   )
 }
+

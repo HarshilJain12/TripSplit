@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- migration 0001 to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0003) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -136,6 +136,89 @@ begin
   exception when restrict_violation or foreign_key_violation then
     null; -- expected: ON DELETE RESTRICT protects historical data
   end;
+end;
+$$;
+
+-- ----------------------------------------------------- Phase 3: itinerary ----
+-- Requires migration 0003. Same pattern: throw-away users, real roles, rolled back.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob   uuid := gen_random_uuid();
+  eve   uuid := gen_random_uuid();
+  trip  uuid;
+  code  text;
+  rev   bigint;
+  origin_id uuid;
+  dest_id   uuid;
+begin
+  insert into auth.users (id, email) values
+    (alice, 'verify3-alice@example.invalid'),
+    (bob,   'verify3-bob@example.invalid'),
+    (eve,   'verify3-eve@example.invalid');
+
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  trip := public.create_trip('__verify_route__', 'Patna', 'Manali', '2026-12-01', '2026-12-05');
+  reset role;
+  select join_code into code from public.trips where id = trip;
+  perform set_config('request.jwt.claim.sub', bob::text, true);
+  set local role authenticated;
+  perform public.join_trip(code);
+  reset role;
+
+  assert (select err from pg_temp.run_as(eve, format('select public.ensure_route(%L)', trip))) ilike '%not_trip_member%',
+    'CHECK 31 failed: a non-member could initialise a route';
+  assert (select err from pg_temp.run_as(null, format('select public.get_route(%L)', trip))) ilike '%permission denied%',
+    'CHECK 32 failed: anon can call get_route';
+  assert (select err from pg_temp.run_as(bob, format('select public.ensure_route(%L)', trip))) is null,
+    'CHECK 33 failed: a member could not initialise the route';
+  assert (select err from pg_temp.run_as(alice, format('select public.ensure_route(%L)', trip))) is null,
+    'CHECK 34 failed: ensure_route is not idempotent';
+  assert (select count(*) from public.stops where trip_id = trip) = 3
+     and (select count(*) from public.legs where trip_id = trip) = 2,
+    'CHECK 35 failed: initial itinerary is not exactly 3 stops and 2 legs';
+
+  assert (select affected from pg_temp.run_as(eve, 'select * from public.stops')) = 0
+     and (select affected from pg_temp.run_as(eve, 'select * from public.legs')) = 0
+     and (select affected from pg_temp.run_as(eve, 'select * from public.stop_layout')) = 0
+     and (select affected from pg_temp.run_as(eve, 'select * from public.trip_routes')) = 0,
+    'CHECK 36 failed: a non-member can read route tables';
+  assert (select affected from pg_temp.run_as(bob, 'select * from public.stops')) = 3,
+    'CHECK 37 failed: a member cannot read the route';
+
+  select revision into rev from public.trip_routes where trip_id = trip;
+  select id into origin_id from public.stops where trip_id = trip and anchor = 'origin';
+  select id into dest_id from public.stops where trip_id = trip and anchor = 'destination';
+
+  assert (select err from pg_temp.run_as(eve,
+      format('select public.insert_stop(%L, %s, ''x'', ''activity'', null, ''exploration'')', trip, rev))) ilike '%not_trip_member%',
+    'CHECK 38 failed: a non-member could insert a stop';
+  assert (select err from pg_temp.run_as(bob,
+      format('select public.insert_stop(%L, %s, ''Delhi'', ''transit'', null, null, %L)', trip, rev, origin_id))) is null,
+    'CHECK 39 failed: a member could not insert a stop';
+  assert (select err from pg_temp.run_as(alice,
+      format('select public.insert_stop(%L, %s, ''Stale'', ''activity'', null, ''exploration'')', trip, rev))) ilike '%route_conflict%',
+    'CHECK 40 failed: a stale revision was accepted';
+  assert (select count(*) from public.stops where trip_id = trip and deleted_at is null) = 4
+     and (select count(*) from public.legs where trip_id = trip and deleted_at is null) = 3,
+    'CHECK 41 failed: insert did not produce exactly one new stop and one new leg';
+
+  assert (select err from pg_temp.run_as(bob, format('update public.stops set section = ''return'' where id = %L', dest_id))) ilike '%permission denied%',
+    'CHECK 42 failed: a client could UPDATE a structural column';
+  assert (select err from pg_temp.run_as(bob, format('delete from public.stops where id = %L', dest_id))) ilike '%permission denied%',
+    'CHECK 43 failed: a client could hard-delete a stop';
+  assert (select err from pg_temp.run_as(bob, format('insert into public.legs (trip_id, from_stop_id, to_stop_id) values (%L, %L, %L)', trip, origin_id, dest_id))) ilike '%permission denied%',
+    'CHECK 44 failed: a client could insert a leg';
+  assert (select err from pg_temp.run_as(alice,
+      format('select public.delete_stop(%L, %s, %L)', trip, (select revision from public.trip_routes where trip_id = trip), dest_id))) ilike '%anchor_protected%',
+    'CHECK 45 failed: the destination endpoint could be deleted';
+  assert (select affected from pg_temp.run_as(eve, format('update public.legs set mode = ''car'' where trip_id = %L', trip))) = 0,
+    'CHECK 46 failed: a non-member could change a leg';
+  assert (select affected from pg_temp.run_as(bob, format('update public.legs set mode = ''train'' where trip_id = %L', trip))) = 3,
+    'CHECK 47 failed: a member could not change leg modes';
+
+  perform public.route_assert_valid(trip); -- raises route_corrupt if the chain is broken
 end;
 $$;
 
