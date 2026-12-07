@@ -1,13 +1,13 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-07 ~20:20 IST by Claude Code (end of Phase 1)._
+_Last updated: 2026-12-07 (evening IST) by Claude Code (end of Phase 1, hosted verification done)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 1 (foundation, database, auth) is implemented and locally verified. It is NOT yet verified against the real Supabase project** because no Supabase credentials exist on this machine yet (see §3 and §6).
+- **Phase 1 (foundation, database, auth) is implemented, locally verified AND verified against the real hosted Supabase project** (migration applied, `verify_security.sql` passed, 35/35 live API checks, browser auth walkthrough on `localhost`). See §7.
 - Local git repo on `main`, remote `origin` = `https://github.com/HarshilJain12/TripSplit.git` (private; must be made public before submission). Phase 0 docs are pushed (`917bf3c`). Phase 1 work is committed locally; push pending owner OK.
-- Nothing is deployed yet (no Vercel project).
+- Nothing is deployed yet (no Vercel project). Only `localhost` is configured as the Auth Site URL.
 
 ### What works (verified)
 - App scaffolding: `npm run typecheck`, `lint`, `build`, `test` all pass (see §7).
@@ -17,15 +17,22 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - Database migration, RLS, column privileges and the RPC surface — verified with 40+ tests on a real Postgres engine (PGlite) issuing requests as `anon`/`authenticated` roles.
 - Responsive: landing, login, signup at 375 px — no horizontal overflow, inputs/buttons ≥ 44 px.
 
-### What is NOT verified (blocked on Supabase credentials)
-- Real sign-up, sign-in, session persistence after refresh, sign-out, two accounts side by side, email-confirmation handling, profile row creation by the trigger on hosted Supabase, and the RLS checks on the hosted project. Run `supabase/tests/verify_security.sql` on the hosted project and walk through §6.
+### Verified on the hosted project (2026-12-07)
+- Migration `0001_foundation.sql` applied; `verify_security.sql` → `ALL SECURITY CHECKS PASSED`.
+- Live API script (35 checks, real GoTrue + PostgREST, two accounts): sign-up returns a session, wrong password rejected, profile trigger, anon lockout, trip creation, tenant isolation, no privilege elevation via UPDATE/INSERT/RPC, join + minimal preview, promote/demote, last-admin protection, refresh token.
+- Browser UI on `localhost:5173` against the real backend: sign-up → `/trips` with profile greeting; session survives full reload; log out clears session; signed-out `/trips` → `/login?next=%2Ftrips`; wrong password → "Incorrect email or password."; correct login returns to `/trips`.
+
+### What is NOT verified
+- Email-confirmation flow (the project has "Confirm email" OFF; the confirm-branch UI is unit-tested only).
+- Two browser sessions side by side in the UI (covered at API level by the live script).
+- Any deployed (Vercel) URL; Google OAuth; screen-reader / full keyboard walkthrough.
 
 ## 2. Phase checklist
 
 | Phase | Status |
 |---|---|
 | 0 Context & architecture | ✅ done |
-| 1 Scaffold, DB foundation, auth, first deploy | 🟡 code complete + locally verified; **hosted Supabase verification and Vercel deploy pending** |
+| 1 Scaffold, DB foundation, auth, first deploy | ✅ code + hosted Supabase verified; 🟡 **Vercel deploy still pending** |
 | 7a Finance core (pure TS + tests) — *proposed early/parallel* | ⏳ not started |
 | 2 Trip creation, join, workspace shell | ⏳ |
 | 3a Route data layer + Timeline + structural RPCs + realtime | ⏳ |
@@ -47,8 +54,8 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ pushed once; creds stored | Make repo **public** before submission |
-| Supabase project | 🟡 owner is creating it (region Mumbai; Data API on, auto-grant off, auto-RLS on) | 1) run `supabase/migrations/0001_foundation.sql` in SQL Editor; 2) run `supabase/tests/verify_security.sql` (expect `ALL SECURITY CHECKS PASSED`); 3) Auth → Email: **turn off "Confirm email"**; 4) put Project URL + anon/publishable key into `.env.local` |
-| Auth Site URL / redirect | ❌ | Set Site URL `http://localhost:5173`; add the Vercel URL once deployed |
+| Supabase project | ✅ created (Mumbai); migration 0001 applied; `verify_security.sql` passed; "Confirm email" OFF; `.env.local` written (git-ignored) | — |
+| Auth Site URL / redirect | 🟡 Site URL = `http://localhost:5173` | Add the Vercel URL (Site URL + redirect list) once deployed |
 | Anonymous sign-ins (for future "Explore demo") | ❌ optional | Enable later (Auth → Sign In / Providers) |
 | Vercel project | ❌ | Import repo, preset Vite, add the two `VITE_SUPABASE_*` env vars |
 | Google OAuth | not attempted | Optional; skipped to avoid delaying email auth |
@@ -86,12 +93,16 @@ Never share or commit the Supabase **service-role / secret** key or the DB passw
 
 ## 6. Walkthrough to finish Phase 1 verification (needs the Supabase credentials)
 
-1. Migration + `verify_security.sql` applied on the hosted project (§3).
-2. `npm run dev`; register user A → lands on `/trips`; refresh (still signed in); log out → `/trips` redirects to login.
-3. Log in as A, then in a private window register user B; check each sees only their own (empty) trips and own profile name.
-4. Confirm in the dashboard **Table editor → profiles** that both rows exist with the right ids.
-5. Wrong password → "Incorrect email or password."
-Record results here when done.
+**Done 2026-12-07** (steps 1, 2, 5 in the browser; steps 3–4 at API level by the live script, which checked the profile rows via the API rather than the dashboard). Re-run after any auth change.
+
+### Cleaning up test data on the hosted project
+Verification runs leave throwaway accounts and `__live_test__` trips. Deleting users directly fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order:
+```sql
+delete from public.trip_members where trip_id in (select id from public.trips where name like '\_\_live\_test\_\_%');
+delete from public.trips where name like '\_\_live\_test\_\_%';
+delete from auth.users where email like 'tripsplit-livetest-%@example.com';
+```
+(`profiles` rows cascade from `auth.users`.) Do this before the demo/submission so the public project is clean.
 
 ## 7. Test results (actual, 2026-12-07 ~20:09 IST, this machine)
 
@@ -107,11 +118,13 @@ Record results here when done.
 | Form validation / error / loading states | ✅ browser (network error path); server-side error mapping unit-tested |
 | 375 px layout: landing, signup, login, 404 | ✅ no horizontal overflow, targets ≥ 44 px |
 | DB: profile auto-creation, tenant isolation, no privilege elevation (3 paths), join-code flow, last-admin protection, frozen completed trips, history protection | ✅ PGlite, requests issued as `authenticated`/`anon` roles |
-| **Hosted Supabase: register, login, persistence, logout, two accounts, RLS on the real project** | ⛔ **BLOCKED — no credentials yet** |
+| Hosted: `verify_security.sql` on the real project | ✅ `ALL SECURITY CHECKS PASSED` |
+| Hosted: live API script (35 checks, two accounts) | ✅ 35/35 |
+| Hosted: browser register → /trips greeting, reload persistence, logout, protected redirect, wrong password, re-login | ✅ all passed (localhost:5173, desktop viewport) |
 | Google OAuth | not implemented (optional) |
 | Accessibility (keyboard/labels/contrast) | partially checked: labels, `aria-invalid`/`aria-describedby`, focus-on-error, 44 px targets, token contrast computed; **no screen-reader or full keyboard walkthrough done** |
 
-Caveat: the DB tests emulate Supabase's roles and `auth.uid()` on PGlite; they prove the SQL logic, not Supabase platform behaviour (PostgREST, GoTrue). The hosted `verify_security.sql` run closes that gap.
+Caveat: the PGlite tests emulate Supabase's roles and `auth.uid()`; the hosted `verify_security.sql` + live API script cover the real platform behaviour. The live script is not in the repo (it lived in a scratchpad); the hosted checks were run once, by hand.
 
 ## 8. Known bugs / limitations / mocks
 
@@ -125,8 +138,8 @@ Caveat: the DB tests emulate Supabase's roles and `auth.uid()` on PGlite; they p
 
 ## 9. Recommended next steps
 
-1. Owner: finish Supabase setup (§3) and send URL + key (or write `.env.local`), then run the §6 walkthrough — or let the agent run it.
-2. Create the Vercel project, set env vars, deploy; redeploy `main` after each phase.
+1. Owner: OK to push the Phase 1 commit; run the cleanup SQL in §6 when convenient.
+2. Create the Vercel project, set env vars, deploy; add the Vercel URL to Supabase Auth Site URL/redirects; redeploy `main` after each phase.
 3. Then **Phase 7a (finance core)** in parallel with **Phase 2 (trip creation + join UI)**.
 
 ## 10. Time log
@@ -137,3 +150,4 @@ Caveat: the DB tests emulate Supabase's roles and `auth.uid()` on PGlite; they p
 | 2026-12-07 ~19:12 | Phase 0 started (repo empty; no Node/git) |
 | 2026-12-07 ~19:30 | Phase 0 docs written; Node, Git installed; repo + remote set; docs pushed |
 | 2026-12-07 ~20:20 | Phase 1 implemented and locally verified; awaiting Supabase credentials for hosted verification |
+| 2026-12-07 (later) | Owner applied migration + verify script, set Confirm email OFF and Site URL; hosted verification completed (35/35 API, browser auth walkthrough) |
