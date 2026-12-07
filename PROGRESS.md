@@ -1,11 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~03:30 IST by Claude Code (end of Phase 7, committed locally, **not pushed yet**)._
+_Last updated: 2026-12-08 ~03:45 IST by Claude Code (end of Phase 7, pushed and deployed)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 7 (expense engine, contextual expenses, estimates) is implemented and verified** locally (typecheck, lint, **308 tests**, build) **and against the hosted Supabase project** (migrations **0008 and 0009 applied by the owner**, `verify_security.sql` passed after each (owner-run); **20/20 live API checks** incl. true parallel edits/creates; two-session browser run; 390 px mobile). See §4e and §7e. **Committed locally; not pushed / not deployed** (needs the owner's OK; the hosted DB already has 0008 + 0009, so the push is safe).
+- **Phase 7 (expense engine, contextual expenses, estimates) is implemented and verified** locally (typecheck, lint, **308 tests**, build) **and against the hosted Supabase project** (migrations **0008 and 0009 applied by the owner**, `verify_security.sql` passed after each (owner-run); **20/20 live API checks** incl. true parallel edits/creates; two-session browser run; 390 px mobile). See §4e and §7e. **Pushed (`eb4b50e`, owner-approved) and live on Vercel** since 2026-12-08 ~03:40 IST: the deployed bundles have the same content hashes as the verified local build (`index-CHoVBQxZ.js`, `App-CfzNCrhB.js`), and the live Expenses page of the demo trip loads signed in with the exact demo balances.
 - ⚠️ **Bug found and fixed during hosted verification:** with 0008 alone, **every expense save failed on the hosted DB** ("permission denied for function expense_assert_balanced"). The allocation-sum constraint trigger is deferred, so it fires at COMMIT, after the RPC's SECURITY DEFINER scope, as the `authenticated` role. Fix = migration **0009** (the trigger functions + helper run as their owner). Neither the PGlite suite nor `verify_security.sql` (which rolls back, so deferred triggers never fire) could catch it; CHECK 104 + a DB test now pin the fix structurally. Nothing was deployed with the bug (Phase 7 code was never pushed before 0009).
 
 ### What works in Phase 7 (verified — see §7e)
@@ -101,7 +101,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
 | 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; pushed `428f6c8` + deployed 2026-12-08) |
-| 7 Expense engine & estimates | ✅ done (hosted-verified incl. fix 0009; committed locally, **push pending owner OK**) |
+| 7 Expense engine & estimates | ✅ done (hosted-verified incl. fix 0009; pushed `eb4b50e` + deployed 2026-12-08) |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
 | 9 Responsive & journal styling polish | ⏳ |
 | 10 Edge-case testing, demo, deploy, README, submission | ⏳ |
@@ -451,7 +451,7 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | **Hosted live API run, 5 accounts, 20 checks** | ✅ **20/20**: H01–H03 REST shape (trips→members embed, member names, ledger query with embedded allocations); H04 ₹100 / 3 = 33.34 / 33.33 / 33.33 (remainder to the earliest joiner); H05 exact ₹1,199.99 of ₹1,200 → `allocation_sum_mismatch`; H06 outsider reads nothing / can't record, members can't write the tables; H07 late joiner: member refused, admin `override_required`, admin override recorded, window untouched; H08 advance at moment of use OK, still no bypass for a late joiner; **H09 two simultaneous edits from one version → exactly one saves, the other `expense_conflict`**; H10 non-recorder refused, admin may edit; H11 soft delete; H12 deleting a stop keeps its expense + label; H13 insert on a journey with an expense → neither lost nor duplicated; **H14 3 parallel adds from 3 members + a double-submitted add (same client id, parallel) → 4 rows**; H15 reconciliation; H16 member sets a ₹15,000 estimate, actual total unchanged; H17 completed trip refuses expenses; **D01–D03 Rajasthan demo: total ₹12,600, Aman +4,900 (paid 9,000 / share 4,100), Riya −1,700, Karan −2,900, Neha −300 (read as Neha), ₹15,000 estimate leaves ₹12,600.** _First run: every create failed with the 0009 bug (real, fixed). Two further runs had script bugs (PowerShell case-insensitive `$a` overwrote `$A`; origin/return both named "Delhi"; array counting) — fixed; final run clean._ |
 | **Browser, two sessions** (Aman admin `localhost`, Riya member `[::1]`), demo "__live_test__ Rajasthan Trip" | ✅ Expenses page totals/balances exactly as above; budget card "Estimated ₹15,000 across 1 item · recorded there ₹9,000 · ₹6,000 below estimate"; filters list "Fri 20 Nov · outside the trip dates" for the advance; canvas badges ₹9,000 / ₹2,400 / ₹1,200 (journey chip), tooltip "₹9,000 spent (1 expense), estimated ₹15,000"; Riya: stop panel → "Add expense to this stop" → context, moment (6 Dec 19:30) and suggestion (Aman, Riya, Karan ₹200 each; Neha "Not joined yet") pre-filled → saved → **Aman's open Expenses page updated live** (₹13,200, share ₹4,300, owed ₹4,700); Riya edited → delete with confirmation → **Aman back to ₹12,600 / +₹4,900 live** |
 | Mobile 390×844 (+ 348 px pane) | ✅ after fixes found in this run: summary tiles no longer run together, balance amounts consistent (₹4,900), balances become a stacked list on phones (the table hid the Balance column), header actions are 44 px icon squares so the title keeps room. Form picker fixes from the same run: journeys in route order, "Delhi (start)" / "Delhi (return)", food/tea stops default to Food. |
-| Not verified | ⚠️ expense form + panel on a real phone (emulated only); collapsed group card total in the browser (unit-tested `groupTotal`, not clicked); exact-split UI and the admin-override checkbox in the browser (DB/API-tested); realtime after a real network drop; currencies with exponent 0 in the UI (unit-tested); screen reader; other browsers; signed-in use of the live Vercel URL (Phase 7 not deployed yet) |
+| Not verified | ⚠️ expense form + panel on a real phone (emulated only); collapsed group card total in the browser (unit-tested `groupTotal`, not clicked); exact-split UI and the admin-override checkbox in the browser (DB/API-tested); realtime after a real network drop; currencies with exponent 0 in the UI (unit-tested); screen reader; other browsers; adding an expense on the live URL (only the signed-in Expenses page was checked there) |
 
 ## 8. Known bugs / limitations / mocks
 
@@ -504,7 +504,7 @@ Ready. `src/domain/ledger.ts` gives exact per-member `paid` / `consumed` / `net`
 
 ## 10. Recommended next steps
 
-1. Owner: OK the push of the Phase 7 commit (0008 + 0009 are already on the hosted DB, so the deploy is safe), then smoke-test "Add expense" on the live site.
+1. Owner: smoke-test "Add expense" on the live site with your own trip (Phase 7 is deployed; the agent checked the demo trip's Expenses page signed in).
 2. Owner: run the cleanup SQL (§6, now including `expenses`) before the demo/submission.
 3. Phase 8 (balances → settlement, close, analysis) — only when the owner starts it.
 
@@ -531,3 +531,4 @@ Ready. `src/domain/ledger.ts` gives exact per-member `paid` / `consumed` / `net`
 | 2026-12-08 ~02:50 | Phase 7 code + tests done; owner applied 0008 + verify_security (passed) |
 | 2026-12-08 ~03:00 | Hosted check found every expense save failing (deferred trigger privileges) → 0009 written; owner applied it + verify_security (passed) |
 | 2026-12-08 ~03:30 | Phase 7 hosted-verified (20 live checks, two-session browser run, 390 px); committed locally |
+| 2026-12-08 ~03:40 | Phase 7 pushed (eb4b50e); Vercel redeployed — bundle hashes match the verified build, live Expenses page checked signed in |
