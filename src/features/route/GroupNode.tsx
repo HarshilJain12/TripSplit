@@ -4,12 +4,16 @@ import { ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Plus } from 'lucide-rea
 import type { LocationGroup } from '@/domain/route'
 import { useCanvasActions } from './canvasActions'
 import { GroupIcon } from './icons'
+import type { SpendSummary } from '@/features/expenses/routeSpend'
+import { SpendBadge } from '@/features/expenses/SpendBadge'
 
 export type GroupNodeData = {
   group: LocationGroup
   stopCount: number
   /** Derived from the stops' planned dates, e.g. "16–17 Dec · Day 2–3". Null when no stop is dated. */
   rangeText: string | null
+  /** Recorded spend of its stops + the journeys between them (never the connectors in/out), or null. */
+  spend: SpendSummary | null
 }
 /** Expanded group: a container; its stops are child nodes drawn inside it. (Not 'group': React Flow styles that built-in type.) */
 export type GroupFlowNode = Node<GroupNodeData, 'groupBox'>
@@ -89,6 +93,7 @@ function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
         {group.name}
       </p>
       <p className="truncate text-[0.6875rem] text-ink-muted">{summary(data)}</p>
+      {data.spend && <SpendBadge spend={data.spend} className="mt-0.5 self-start text-[0.6875rem]" />}
       <div className="mt-auto flex items-center gap-1">
         <button
           type="button"

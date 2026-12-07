@@ -1,4 +1,4 @@
-# Database design (Phases 1–6)
+# Database design (Phases 1–7)
 
 Source of truth: [`supabase/migrations/`](../supabase/migrations). Product context: `PROJECT_PLAN.md` §12–§14, §25.1.
 
@@ -15,14 +15,14 @@ profiles ───────────────────────�
   trips ──────── 1 ── N ──────▶ trip_members     unique (trip_id, user_id)
     trip_id (RESTRICT)
 
-Future tables (later phases) attach like this — nothing in 0001 blocks them:
+Later tables attach like this (stops/legs/groups since 0003–0004, expenses since 0008):
   stops / legs / location_groups ─ trip_id ─▶ trips
-  expenses ─ trip_id ─▶ trips ; paid_by, created_by ─▶ trip_members.id
+  expenses ─ trip_id ─▶ trips ; paid_by, recorded_by ─▶ trip_members.id ; stop_id / leg_id ─▶ stops / legs
   expense_allocations ─ expense_id ─▶ expenses ; member_id ─▶ trip_members.id
 ```
 
 * **Every future table carries `trip_id`** so RLS and realtime filters stay a single equality.
-* Money columns are `bigint` minor units (only `trips.budget_minor` exists so far; an estimate, never a payment).
+* Money columns are `bigint` minor units (`trips.budget_minor` and `stops/legs.est_cost_minor` are plans; `expenses.amount_minor` / `expense_allocations.amount_minor` are money).
 * All primary keys are `uuid` (`gen_random_uuid()`), safe to generate client-side for optimistic concurrent edits.
 * **No cascading deletes of history.** Every FK to `profiles`/`trips`/`trip_members` is `ON DELETE RESTRICT`.
   People are marked `status = 'left'`, never deleted, so historical expense allocations keep a valid owner.
@@ -174,6 +174,25 @@ no live stop in a deleted/unknown group; no live group without live stops (`rout
 ## Migration 0007 (Phase 6 hotfix): one members → profiles relationship
 
 * 0006's `participation_set_by` FK gave PostgREST two `trip_members → profiles` relationships, so the client's `profiles(display_name)` embed failed (`PGRST201`) and trips could not be opened. 0007 drops `trip_members_participation_set_by_fkey` (the column stays, audit only). The client now also uses `profiles!user_id(...)`. Guarded by a DB test and `verify_security.sql` CHECK 84. **Rule:** never add a second FK between two tables that the client embeds without updating every embed.
+
+## Migration 0008 (Phase 7): expenses, allocations, estimates
+
+* **Tables.** `expenses` — `trip_id`, `title` (1–120), `amount_minor bigint` (1…10¹²), `category` (`expense_category`: stay, food, transport, activities, shopping, other), `occurred_at` (when it was paid / happened), `classification` (`regular` | `fixed_advance`), `service_at` (advances only: when the thing is used; `service_date_only_for_advance` otherwise), `paid_by` and `recorded_by` (composite FKs `(trip_id, …) → trip_members(trip_id, id)`), `split_method` (`equal` | `exact`), optional `stop_id` **or** `leg_id` (composite FKs to the same trip's stops/legs; not both) + `context_label` (name snapshot taken at save), `notes`, `override_by` / `override_reason` (admin eligibility override; **no FK** on `override_by`, so PostgREST sees exactly two `expenses → trip_members` relationships), `version`, `deleted_at`. `expense_allocations` — `(expense_id, member_id)` **primary key** (so PostgREST does not treat it as a many-to-many junction), `trip_id`, `amount_minor` ≥ 1; composite FKs to the expense (ON DELETE CASCADE) and to `trip_members`.
+* **Invariant at COMMIT:** deferrable-initially-deferred constraint triggers `expenses_balanced` / `expense_allocations_balanced` call `expense_assert_balanced`: at least one allocation and Σ allocations = amount (`allocation_sum_mismatch`). Deferred so an RPC can replace allocations inside one transaction.
+* **Access.** RLS select for trip members (incl. `left` ones); **no INSERT/UPDATE/DELETE for clients** — writes only via:
+  * `create_expense(p_trip_id, p_title, p_amount_minor, p_category, p_occurred_at, p_paid_by, p_split_method, p_allocations jsonb, p_classification = 'regular', p_service_at, p_stop_id, p_leg_id, p_notes, p_override = false, p_override_reason, p_id)` → `{id, version, duplicate}`. Any active member of a non-completed trip; payer must be a member of the trip. `p_allocations` = `[{member_id}]` (equal — the server computes the shares: `floor(total/n)`, remainder +1 to the first by `(joined_at, id)`) or `[{member_id, amount_minor}]` (exact — each > 0, sum must equal). `p_id` makes retries idempotent (same recorder → `duplicate: true`; anyone else → `expense_exists`).
+  * `update_expense(p_expense_id, p_expected_version, …same fields…)` → `{id, version}`; `delete_expense(p_expense_id, p_expected_version)` (soft delete). Recorder or active admin (`not_expense_owner`), stale version → `expense_conflict`, missing → `expense_not_found`. A link to a deleted stop/leg may be kept unchanged; a new link must be live (`context_not_found`).
+* **Eligibility** (`expense_member_allowed`, mirrored by `src/domain/expenseEligibility.ts`): regular → `participates_from <= occurred_at < participates_until`; advance with `service_at` → same at `service_at`; advance without → the window overlaps the trip's planned dates `[start_date 00:00, end_date + 1 day 00:00)` in the trip timezone. Others: members get `beneficiary_not_eligible`; admins get `override_required` unless `p_override = true` (then `override_by`/`override_reason` are stored). On edit, beneficiaries already on the expense stay allowed while its reference moment is unchanged. Windows are never modified.
+* **Estimates** `stops.est_cost_minor`, `legs.est_cost_minor` (0…10¹², nullable): planning only, never read by any money function; editable through `update_stop_fields` / `update_leg_fields` (key `est_cost_minor`). The trip budget is the existing `trips.budget_minor` (admin settings).
+* **Route edits:** deleting a stop/leg never touches expenses; `insert_stop` keeps the original leg row on the half chosen by `p_keep_info_on`, so a journey's expenses follow it.
+* Other error codes: `invalid_title`, `invalid_amount`, `invalid_payer`, `no_beneficiaries`, `duplicate_beneficiary`, `invalid_beneficiary`, `invalid_allocation`, `amount_too_small`, `invalid_context`, `trip_completed`, `not_trip_member`. Helpers (`expense_member_allowed`, `expense_build_allocations`, `expense_ineligible`, `expense_context_label`, `expense_check_fields`) are revoked from clients.
+* `expenses` is in the `supabase_realtime` publication (allocations are fetched with it; a changed expense always changes its own row's `version`/`updated_at`).
+* Note: `expenses.trip_id` and the allocation → expense FK cascade (a trip is never deleted by the app; it removes the ledger only if a trip itself is purged). Member FKs do not cascade (members are never deleted).
+* Tests: `tests/db/expenses.test.ts`; `verify_security.sql` checks 85–103.
+
+## Migration 0009 (Phase 7 fix): balance check runs as its owner
+
+* Deferred constraint triggers fire at **COMMIT**, after the RPC's `SECURITY DEFINER` scope has ended, i.e. as the API caller (`authenticated`), which has no `EXECUTE` on the internal helper — so with 0008 alone every expense save failed on the hosted project. 0009 makes `expense_assert_balanced`, `expenses_check_balanced` and `expense_allocations_check_balanced` `SECURITY DEFINER` (still `search_path = ''`, still revoked from clients). `verify_security.sql` rolls back (deferred triggers never fire there) and PGlite did not reproduce the failure, so CHECK 104 and a DB test pin the fix structurally. **Rule:** a deferred trigger that calls a revoked helper or reads RLS-protected tables must run as its owner.
 
 ## Migration strategy
 

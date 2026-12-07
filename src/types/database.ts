@@ -1,5 +1,5 @@
 /**
- * Hand-written types for the Supabase public schema (migrations 0001–0006).
+ * Hand-written types for the Supabase public schema (migrations 0001–0008).
  * Keep in sync with supabase/migrations/*.sql. When the Supabase CLI is
  * available, replace with `supabase gen types typescript` output.
  */
@@ -67,6 +67,64 @@ type TripMemberRow = {
   participation_set_at: string | null
   created_at: string
   updated_at: string
+}
+
+export type ExpenseCategory = 'stay' | 'food' | 'transport' | 'activities' | 'shopping' | 'other'
+export type SplitMethod = 'equal' | 'exact'
+export type ExpenseClassification = 'regular' | 'fixed_advance'
+
+/** Phase 7 (0008). Money is integer minor units. */
+export type ExpenseRow = {
+  id: string
+  trip_id: string
+  title: string
+  amount_minor: number
+  category: ExpenseCategory
+  occurred_at: string
+  /** fixed_advance only: when the prepaid thing is used. */
+  service_at: string | null
+  classification: ExpenseClassification
+  split_method: SplitMethod
+  /** trip_members ids */
+  paid_by: string
+  recorded_by: string
+  stop_id: string | null
+  leg_id: string | null
+  /** Name of the stop / "A → B" when last saved (kept if the stop is deleted). */
+  context_label: string | null
+  notes: string | null
+  override_by: string | null
+  override_reason: string | null
+  deleted_at: string | null
+  version: number
+  created_at: string
+  updated_at: string
+}
+
+export type ExpenseAllocationRow = {
+  expense_id: string
+  member_id: string
+  trip_id: string
+  amount_minor: number
+  created_at: string
+}
+
+type ExpenseWriteArgs = {
+  p_title: string
+  p_amount_minor: number
+  p_category: ExpenseCategory
+  p_occurred_at: string
+  p_paid_by: string
+  p_split_method: SplitMethod
+  /** [{member_id, amount_minor?}] — amounts are used for exact splits only. */
+  p_allocations: { member_id: string; amount_minor?: number }[]
+  p_classification?: ExpenseClassification
+  p_service_at?: string | null
+  p_stop_id?: string | null
+  p_leg_id?: string | null
+  p_notes?: string | null
+  p_override?: boolean
+  p_override_reason?: string | null
 }
 
 export type PreviewTripRow = {
@@ -159,6 +217,22 @@ export type Database = {
       }
       group_layout: { Row: GroupOffset & { trip_id: string }; Insert: never; Update: never; Relationships: [] }
       trip_routes: { Row: { trip_id: string; revision: number }; Insert: never; Update: never; Relationships: [] }
+      // Phase 7 (migration 0008). Read-only for clients: every write is an RPC.
+      expenses: { Row: ExpenseRow; Insert: never; Update: never; Relationships: [] }
+      expense_allocations: {
+        Row: ExpenseAllocationRow
+        Insert: never
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: 'expense_allocations_expense_fkey'
+            columns: ['trip_id', 'expense_id']
+            isOneToOne: false
+            referencedRelation: 'expenses'
+            referencedColumns: ['trip_id', 'id']
+          },
+        ]
+      }
       trip_members: {
         Row: TripMemberRow
         // Changed only via RPCs (join_trip, set_member_role, set_member_participation).
@@ -238,6 +312,10 @@ export type Database = {
         Args: { p_leg_id: string; p_changes: Record<string, unknown>; p_expected: Record<string, unknown> }
         Returns: { status: 'saved' } | { status: 'conflict'; fields: string[] }
       }
+      // Phase 7 (migration 0008)
+      create_expense: { Args: ExpenseWriteArgs & { p_trip_id: string; p_id?: string | null }; Returns: { id: string; version: number; duplicate: boolean } }
+      update_expense: { Args: ExpenseWriteArgs & { p_expense_id: string; p_expected_version: number }; Returns: { id: string; version: number } }
+      delete_expense: { Args: { p_expense_id: string; p_expected_version: number }; Returns: undefined }
       get_route: { Args: { p_trip_id: string }; Returns: RouteSnapshot }
       ensure_route: { Args: { p_trip_id: string }; Returns: { revision: number; created: boolean } }
       insert_stop: {

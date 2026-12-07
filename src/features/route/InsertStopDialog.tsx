@@ -9,6 +9,7 @@ import {
   type StopType,
 } from '@/domain/route'
 import { modeLabel, PHYSICAL_STOP_TYPES, SECTION_LABEL, SUBTYPES } from '@/domain/transport'
+import { useExpenses } from '@/features/expenses/expensesContext'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
@@ -97,7 +98,10 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const hasInfo = !!leg && legHasInfo(leg)
+  // Expenses recorded on this connection stay on the original leg row, i.e. with the half chosen below.
+  const { totals } = useExpenses()
+  const legExpenses = leg ? (totals.legs.get(leg.id)?.count ?? 0) : 0
+  const hasInfo = !!leg && (legHasInfo(leg) || legExpenses > 0)
   // A stop inside a group takes the group's chapter.
   const lockedSection = target.kind === 'group-end' || !!choice.forced || !!joinGroup
   const effectiveSection = lockedSection ? (after?.section ?? section) : sectionOptions.includes(section) ? section : (sectionOptions[0] ?? section)
@@ -269,7 +273,9 @@ function InsertStopForm({ target, onClose, onInserted }: { target: NonNullable<I
           <legend className="px-1 text-sm font-semibold">This connection already has details</legend>
           <p className="mb-2 text-sm">
             {modeLabel(leg.mode)}
-            {leg.notes ? ` · “${leg.notes}”` : ''}. Which new connection should keep them? The other starts with no mode chosen.
+            {leg.notes ? ` · “${leg.notes}”` : ''}
+            {legExpenses > 0 ? ` · ${legExpenses} recorded ${legExpenses === 1 ? 'expense' : 'expenses'}` : ''}. Which new connection should keep them? The other starts with no mode
+            chosen{legExpenses > 0 ? ' and no expenses — nothing is duplicated or lost' : ''}.
           </p>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="radio" name="keep" checked={keepOn === 'first'} onChange={() => setKeepOn('first')} />

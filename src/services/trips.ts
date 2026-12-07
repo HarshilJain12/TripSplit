@@ -166,6 +166,8 @@ export type TripSettingsChanges = {
   return_label?: string | null
   start_date?: string
   end_date?: string
+  /** An ESTIMATE in minor units (null = no budget). Admin-only via RLS; never part of balances. */
+  budget_minor?: number | null
 }
 
 /**

@@ -104,7 +104,8 @@ npm run build        # tsc -b && vite build
 Env vars (client): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public anon/publishable key only).
 Migrations: `supabase/migrations/NNNN_*.sql`, forward-only; after applying on the hosted project run `supabase/tests/verify_security.sql`.
 Any change to a migration or RPC must update/extend `tests/db/rls.test.ts` and `docs/DATABASE.md`.
-Data access lives in `src/services/`; pure financial logic goes in `src/domain/` (created in Phase 7a).
+Data access lives in `src/services/`; pure financial logic lives in `src/domain/` (`money`, `split`, `ledger`, `expenseEligibility` since Phase 7).
+`verify_security.sql` rolls back, so **deferred triggers never fire in it** and PGlite may not reproduce commit-time privilege errors: any new RPC that writes money must also be exercised once against the hosted API (a committed request) before pushing.
 
 ## 10. Handover protocol (so agents can be swapped)
 At the end of every chunk update `PROGRESS.md`:

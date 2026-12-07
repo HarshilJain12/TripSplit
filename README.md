@@ -3,11 +3,18 @@
 A shared journal for group trips: plan multi-stop routes together, track shared expenses, and settle up with the fewest payments.
 Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *TripSplit*).
 
-> **Status: Phase 6 of 12 — collaboration, member participation and real-time sync.** Admins set when each member joins and
-> leaves the group (date, time, optional joining/leaving stop) separately from workspace access, and start the trip; every stop and journey
-> shows who takes part ("3/4"), following travel dates automatically or as a hand-picked list that any member can edit together.
-> Two people editing different fields of the same stop both keep their changes; editing the same field shows a clear conflict choice.
-> A header indicator shows Synced / Saving / Reconnecting / Connection interrupted.
+> **Status: Phase 7 of 12 — the expense ledger.** One shared ledger in exact paise/cents (no floating point): record an expense
+> from the header on any view, the Expenses page, or a stop's / journey's panel — general, on a stop, or on a journey. Split it
+> **equally** (remainders to the earliest joiners) or by **exact amounts** (must add up to the paisa). The split is suggested from
+> who was travelling at that moment: late joiners and early leavers are left out with a reason, and only an admin can include them
+> (recorded override). Advance bookings (e.g. a hotel paid in November) are judged at the moment of use. The Expenses page shows the
+> total, *you paid / your share / your balance*, everyone's balance, search and filters; stop cards, journeys and collapsed groups
+> show what was spent there (never "₹0"). **Estimates and a trip budget** are planning figures kept visibly separate — they never
+> change totals or balances. Edits and deletes are version-checked (recorder or admin) and sync live; deleting or splitting a stop
+> never loses its expenses. *Who pays whom (settlement), trip close and charts come in Phase 8; receipts (optional) are not built.*
+>
+> Phase 6: admins set when each member joins and leaves the group separately from workspace access, and start the trip; every stop
+> and journey shows who takes part ("3/4"); concurrent edits to different fields both survive; a header indicator shows sync status.
 >
 > Earlier phases: sign-up/login, creating and joining trips (invite link or code),
 > a members list, admin-only trip settings, and a live, shared itinerary work today: a three-chapter horizontal canvas
@@ -19,7 +26,7 @@ Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *T
 > Stops and journeys take planned dates with optional times ("Time TBD"), tentative flags and a Planned / In progress / Completed / Skipped
 > status; the canvas shows "DAY 02 · 16 DEC" separators derived from the dates, overnight journeys stay one connection, conflicting
 > schedules are flagged (never blocked), and the Timeline reads day by day with the same editing panel.
-> Expenses and settlement are built in later phases. See [PROGRESS.md](PROGRESS.md) for exactly what works today.
+> See [PROGRESS.md](PROGRESS.md) for exactly what works today.
 
 Documentation: [PROJECT_PLAN.md](PROJECT_PLAN.md) (spec) · [AGENTS.md](AGENTS.md) (engineering rules) · [PROGRESS.md](PROGRESS.md) (state) · [docs/DATABASE.md](docs/DATABASE.md) (schema + security)
 
@@ -40,7 +47,7 @@ npm install
 
 1. Create a project at <https://supabase.com> (region **Mumbai / ap-south-1** recommended).
    Under *Data access*: keep **Enable Data API** on, **Grant API access to new tables automatically** off, **Enable RLS on new tables automatically** on.
-2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, `0005_timing.sql`, `0006_participation.sql`, then `0007_member_embed_fix.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
+2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, `0005_timing.sql`, `0006_participation.sql`, `0007_member_embed_fix.sql`, `0008_expenses.sql`, then `0009_expense_balance_check_definer.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
 5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development; for a deployment set it to your Vercel URL and add `https://<your-url>/**` to the redirect list.
@@ -85,7 +92,9 @@ src/
   layouts/             AppLayout, AuthLayout
   pages/               route-level pages
   features/auth/       session provider, route guards, validation, error messages
-  services/            Supabase data access (profiles, trips)
+  domain/              pure TypeScript: money, splits, ledger/balances, eligibility, route, timing (no React/Supabase)
+  features/            UI by feature (auth, trips, workspace, route canvas, expenses)
+  services/            Supabase data access (profiles, trips, route, expenses)
   hooks/               shared hooks
   lib/                 env, Supabase client, formatting
   types/               database types

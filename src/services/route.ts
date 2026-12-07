@@ -204,6 +204,8 @@ export type StopChanges = {
   departure_time_tbd?: boolean
   schedule_tentative?: boolean
   status?: StopStatus
+  /** Phase 7: an ESTIMATE in minor units (null = none). Never money. */
+  est_cost_minor?: number | null
 }
 
 export type LegChanges = {
@@ -213,6 +215,7 @@ export type LegChanges = {
   arrival_at?: string | null
   departure_time_tbd?: boolean
   arrival_time_tbd?: boolean
+  est_cost_minor?: number | null
 }
 
 const FIELD_LABEL: Record<string, string> = {
@@ -227,6 +230,7 @@ const FIELD_LABEL: Record<string, string> = {
   schedule_tentative: 'tentative mark',
   status: 'status',
   mode: 'travel mode',
+  est_cost_minor: 'estimate',
 }
 
 function conflictError(kind: 'stop' | 'connection', fields: string[]): TripServiceError {

@@ -1,9 +1,23 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~02:30 IST by Claude Code (end of Phase 6, pushed and deployed)._
+_Last updated: 2026-12-08 ~03:30 IST by Claude Code (end of Phase 7, committed locally, **not pushed yet**)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
+
+- **Phase 7 (expense engine, contextual expenses, estimates) is implemented and verified** locally (typecheck, lint, **308 tests**, build) **and against the hosted Supabase project** (migrations **0008 and 0009 applied by the owner**, `verify_security.sql` passed after each (owner-run); **20/20 live API checks** incl. true parallel edits/creates; two-session browser run; 390 px mobile). See §4e and §7e. **Committed locally; not pushed / not deployed** (needs the owner's OK; the hosted DB already has 0008 + 0009, so the push is safe).
+- ⚠️ **Bug found and fixed during hosted verification:** with 0008 alone, **every expense save failed on the hosted DB** ("permission denied for function expense_assert_balanced"). The allocation-sum constraint trigger is deferred, so it fires at COMMIT, after the RPC's SECURITY DEFINER scope, as the `authenticated` role. Fix = migration **0009** (the trigger functions + helper run as their owner). Neither the PGlite suite nor `verify_security.sql` (which rolls back, so deferred triggers never fire) could catch it; CHECK 104 + a DB test now pin the fix structurally. Nothing was deployed with the bug (Phase 7 code was never pushed before 0009).
+
+### What works in Phase 7 (verified — see §7e)
+- **One ledger, three contexts.** An expense is general, on a stop, or on a journey (leg); all of them sit in the same ledger and the same totals. Fields: title, amount (exact minor units, per-currency exponent), category (Stay / Food / Transport / Activities / Shopping / Other), paid by (anyone may record for another payer), when, regular vs **advance / fixed** (+ optional "used on" moment), split **equally** or **exact amounts**, notes. Equal split remainder goes to the earliest joiners (`joined_at`, `id`); exact split must sum exactly (live total / allocated / remaining with the signed difference).
+- **Eligibility suggestion** (who was travelling then): late joiners / early leavers are unticked and explained ("Not joined yet", "Had left"); members can't include them; an **admin can override** with an explicit tick + optional reason (stored as `override_by` / `override_reason`). An advance is judged at the moment of use, not the payment date. The stored allocations are the truth; later travel-date edits never touch them.
+- **Where you add them:** a primary **"Add expense" button in the workspace header on every view** (icon-only on phones), the Expenses page, and **"Add expense to this stop / journey"** in the canvas/Timeline details panel (context, category, moment and participants pre-filled). Edit / delete (with confirmation) by the **recorder or an admin**, version-checked; others see a read-only view.
+- **Expenses page:** total spent, **you paid / your share / your balance**, member balances (paid − share; positive = owed; left members kept), budget & estimates card, history with search and filters (category, payer, day, general/stop/journey, regular/advance), filtered total, empty states, reconciliation alert if paid ≠ consumed.
+- **Canvas & Timeline totals:** stop cards, journey chips, collapsed group cards and Timeline rows show the recorded actual (never "₹0"/"Free" when nothing is recorded); an item with only an estimate shows it dashed and italic ("est. ₹15,000"); with both, the card shows the actual and the tooltip / accessible name / panel give the estimate ("₹9,000 spent (1 expense), estimated ₹15,000"). A collapsed group's total = its stops + journeys *between* its stops (connections into/out of the group are not counted, so nothing is double-counted).
+- **Estimates & budget:** any member sets an estimate on a stop/journey in its panel (field-level save, like other fields); an admin sets a trip budget. The Budget card keeps **budget vs actual** and **estimates vs the actuals linked to those items** apart; estimates never enter totals or balances (test-enforced). "Record the estimate as an actual expense…" is an explicit action that opens the form pre-filled.
+- **Route edits keep money:** deleting a stop/journey keeps its expenses (shown as "Amber Fort (removed stop)"); inserting a stop on a journey keeps that journey's expenses on the half you choose (the dialog says so); nothing is duplicated or lost.
+- **Live sync:** expenses are in the realtime publication; other members' adds/edits/deletes update totals, balances, badges and panels without reload (verified with two sessions).
+- **Receipts (P2): not built** — documented as pending.
 
 - **Phase 6 (collaboration, member participation, real-time sync) is implemented and verified** locally (typecheck, lint, **249 tests**, build) **and against the hosted Supabase project** (migrations **0006 and 0007 applied by the owner**, `verify_security.sql` passed after 0006 (owner-run); **25/25 live API checks**; two-session browser run; 390 px mobile). See §4d and §7d. **Pushed (`428f6c8`, owner-approved) and live on Vercel** since 2026-12-08 ~02:25 IST: the deployed entry/app bundles have the same content hashes as the verified local build (`index-ZJ6rUBHQ.js`, `App-D7B7bpyh.js`, which contains the Phase 6 code), and the live Members page of the demo trip loads signed in (summary 4 / 2 / 2 / 0, statuses, admin actions).
 - ⚠️ **Incident (fixed):** applying 0006 added a second `trip_members → profiles` foreign key (`participation_set_by`), which made the client's `profiles(display_name)` embed ambiguous in PostgREST (`PGRST201`), so **no trip could be opened on the live site** from ~01:40 until the owner applied hotfix **0007** at ~02:00 IST (it drops that FK). Confirmed afterwards: the Phase 5 query returns 200 again and the deployed site opens trips. The Phase 6 client now names the relationship (`profiles!user_id`), and a DB test + `verify_security` CHECK 84 guard against a repeat. The PGlite tests could not catch this: they don't go through PostgREST.
@@ -80,14 +94,14 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 |---|---|
 | 0 Context & architecture | ✅ done |
 | 1 Scaffold, DB foundation, auth, first deploy | ✅ code + hosted Supabase verified; 🟡 **Vercel deploy still pending** |
-| 7a Finance core (pure TS + tests) — *proposed early/parallel* | ⏳ not started |
+| 7a Finance core (pure TS + tests) — *proposed early/parallel* | ✅ delivered inside Phase 7 (`src/domain/{money,split,ledger,expenseEligibility}.ts`) |
 | 2 Trip creation, join, workspace shell | ✅ done (hosted-verified, pushed, deployed) |
 | 3a Route data layer + Timeline + structural RPCs + realtime | ✅ done (delivered with 3b as "Phase 3"; hosted-verified; pushed + deployed) |
 | 3b Canvas shell | ✅ done (see above) |
 | 4 Groups, node types, transport connectors | ✅ done (hosted-verified; pushed + deployed) |
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
 | 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; pushed `428f6c8` + deployed 2026-12-08) |
-| 7 Expense engine & estimates | ⏳ |
+| 7 Expense engine & estimates | ✅ done (hosted-verified incl. fix 0009; committed locally, **push pending owner OK**) |
 | 8 Balances, close, analysis, settlement, recap | ⏳ |
 | 9 Responsive & journal styling polish | ⏳ |
 | 10 Edge-case testing, demo, deploy, README, submission | ⏳ |
@@ -101,7 +115,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001–0007 applied** (0006 + 0007 on 2026-12-08 ~01:40 / ~02:00 IST); `verify_security.sql` passed after 0006 (owner-run; CHECK 84 for 0007 was added afterwards and runs in PGlite); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
+| Supabase project | ✅ migrations **0001–0009 applied** (0008 + 0009 on 2026-12-08 ~02:50 / ~03:00 IST); `verify_security.sql` (checks 1–104) passed after 0009 (owner-run); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
 | Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
@@ -224,6 +238,25 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **For Phase 7 (expenses).** `suggestParticipants({members, at, tz, context})` returns `{eligible, excluded:[{memberId, reason}], suggested}`; when a stop/leg context with an explicit list is given, it suggests that list. It only *suggests*: the expense's stored allocations are the truth and later window edits must never rewrite them. An **advance expense** (booked before the trip, e.g. tickets) must pass the moment the thing is *used* (the stop/journey time), not the payment time — or the user picks beneficiaries explicitly.
 
+## 4e. Implemented in Phase 7
+
+**No new dependencies.**
+
+**Migrations** (forward-only; reference in `docs/DATABASE.md` → "Migration 0008" / "0009"):
+- `0008_expenses.sql`: enums `expense_category`, `split_method`, `expense_classification` (`regular` | `fixed_advance`); `stops/legs.est_cost_minor` (0…10¹² minor units, planning only); tables `expenses` (trip, title, `amount_minor`, category, `occurred_at`, `service_at`, classification, `paid_by`, `recorded_by`, `split_method`, optional `stop_id` / `leg_id` + `context_label` snapshot, notes, `override_by` / `override_reason`, `version`, `deleted_at`) and `expense_allocations` (PK `(expense_id, member_id)`, amount ≥ 1); **deferred constraint triggers** enforce Σ allocations = amount with ≥ 1 row at COMMIT; RLS read for members only, **no client write grants**. RPCs `create_expense` (idempotent client id `p_id`), `update_expense(expected_version)`, `delete_expense(expected_version)` — membership, completed-trip, payer, context, split, eligibility/override checks; equal split computed server-side. `update_stop_fields` / `update_leg_fields` accept `est_cost_minor`. `expenses` added to the realtime publication.
+- `0009_expense_balance_check_definer.sql`: the balance-check trigger functions + helper run as their owner (incident in §1).
+
+**Code**
+- Pure/tested `src/domain/`: `money.ts` (parse/format per currency exponent, no floats), `split.ts` (equal with remainder order, exact validation with signed difference), `ledger.ts` (totals, balances, reconciliation, per-context totals, group totals, estimate comparison, budget summary — never reads `est_cost_*`), `expenseEligibility.ts` (mirrors the SQL rule incl. advances and grandfathering).
+- Data: `src/services/expenses.ts` (list with embedded allocations in one query; create/update/delete with error mapping), `route.ts` / `trips.ts` (estimate, budget), types.
+- UI: `src/features/expenses/` (`ExpensesProvider` + realtime, `ExpenseFormDialog`, `ExpenseList`, `ContextExpenses` panel section, `BudgetCard`, `SpendBadge`, `routeSpend`), `views/ExpensesView.tsx` (rewritten), header quick-add, canvas/Timeline badges, Delete/Insert-stop dialogs mention kept expenses. `RouteProvider` moved up to `TripWorkspaceLayout` so the Expenses view and the header share the route model.
+- Tests: `src/domain/{money,split,ledger,expenseEligibility}.test.ts` (incl. fast-check properties), `tests/db/expenses.test.ts` (18), `verify_security.sql` checks 85–104.
+- Screenshots: `docs/screenshots/phase7-expenses-mobile.jpg`, `phase7-canvas-stop-expenses.jpg`.
+
+**Eligibility rule (server = client).** Regular expense: a member may share it iff `participates_from <= occurred_at < participates_until`. Advance with a "used on" moment: same test at `service_at`. Advance without it: the member's window must overlap the trip's planned dates. Anyone else needs an **active admin + explicit override** (`override_required` for admins without the flag, `beneficiary_not_eligible` for members). Editing an expense without changing its reference moment keeps beneficiaries already on it.
+
+**The 20 mandatory cases** are covered by domain + DB tests (cases 1–14, 20 in `src/domain/*.test.ts`; 8, 9, 11–13, 15–19 in `tests/db/expenses.test.ts`) and the hosted run (§7e).
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -281,6 +314,16 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-08 | **Phase 6:** stop/leg field edits moved from row-version checks to field-level RPCs so independent edits both survive (brief §19). Groups/Settings keep row versions (documented limitation). | Decided |
 | 2026-12-08 | **Phase 6:** Start Trip only; Close/Reopen stay DB-only until the report/settlement exist (Phase 8). Presence/cursors not built (optional in the brief). | Decided |
 | 2026-12-08 | **Phase 6 hotfix 0007:** no FK on `participation_set_by` (audit column only), so `trip_members` has exactly one relationship to `profiles` for PostgREST; the client also names it. Rule for future migrations: never add a second FK between two tables the client embeds. | Decided |
+| 2026-12-08 | **Phase 7:** expense edit/delete = the **recorder** (`recorded_by`) **or an active admin**, per the Phase 7 brief. Supersedes PROJECT_PLAN §12's `[PROPOSED]` "creator or payer". Any active member of a non-completed trip may record (also on behalf of another payer). | Decided (owner brief) |
+| 2026-12-08 | **Phase 7:** eligibility reference = `occurred_at` for regular expenses (resolves G2); advances use the "used on" moment (`service_at`) or, without it, overlap with the trip's planned dates. Outside that, only an admin with an explicit override (reason optional, recorded). Members are refused, never silently included. | Decided |
+| 2026-12-08 | **Phase 7:** every allocation must be > 0 (no zero shares); an equal split of fewer minor units than people is refused (`amount_too_small`). | Decided |
+| 2026-12-08 | **Phase 7:** a deleted stop/journey keeps its expenses linked (`stop_id`/`leg_id` stay) plus a `context_label` snapshot; an unchanged link to a deleted item is allowed on edit, a new link must be live. | Decided |
+| 2026-12-08 | **Phase 7:** `expense_allocations` has a composite PK `(expense_id, member_id)` and `override_by` has no FK, so PostgREST sees no junction/extra relationship (the `trips → trip_members` embed stays unambiguous — the 0007 rule). | Decided |
+| 2026-12-08 | **Phase 7:** idempotent create via a client-generated id (`p_id`): a double-submit by the same recorder returns the existing row (`duplicate: true`). | Decided |
+| 2026-12-08 | **Phase 7:** a collapsed group's total counts its stops + journeys between its stops only (connectors in/out excluded) — no double counting. | Decided |
+| 2026-12-08 | **Phase 7:** `RouteProvider` lives in `TripWorkspaceLayout` (one per trip) so the header quick-add and Expenses view can link stops/journeys; `RouteLayout` is only the loading/error gate. | Decided |
+| 2026-12-08 | **Phase 7 fix 0009:** deferred constraint-trigger functions must be SECURITY DEFINER (they run at COMMIT as the caller). Rule for future migrations: any deferred trigger that calls a revoked helper or reads RLS tables runs as its owner. | Decided |
+| 2026-12-08 | **Phase 7:** receipts (P2) not built; documented as pending. No settlement optimisation, closure, charts, UPI, OCR or FX (Phase 8+). | Decided (owner brief) |
 
 ## 6. Verification walkthrough and test-data cleanup
 
@@ -289,6 +332,10 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 ### Cleaning up test data on the hosted project
 Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order (route tables since Phase 3, group tables since Phase 4 — `location_groups` must go **after** `stops`, which reference it):
 ```sql
+-- Phase 7: expenses first (they reference stops, legs and members; allocations cascade).
+delete from public.expenses
+ where trip_id in (select id from public.trips
+                    where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
 delete from public.stop_layout
  where trip_id in (select id from public.trips
                     where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com'));
@@ -315,7 +362,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Phase 6 added `__live_test__ participation checks`, `__live_test__ Manali Diaries` (Phase 6 demo, ongoing, 4 members) and `__live_test__ start-trip UI check` with accounts `…-p6-aman/riya/karan/neha/eve-*`; Phase 6 adds no tables either (participant lists are columns on stops/legs), so the SQL is still complete. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Phase 6 added `__live_test__ participation checks`, `__live_test__ Manali Diaries` (Phase 6 demo, ongoing, 4 members) and `__live_test__ start-trip UI check` with accounts `…-p6-aman/riya/karan/neha/eve-*`; Phase 6 adds no tables either (participant lists are columns on stops/legs), so the SQL is still complete. Phase 7 added several `__live_test__ expense checks` trips (one per script run; the full one is completed) and `__live_test__ Rajasthan Trip` (×3; only the last, id `dabaa50d-…`, is the full demo) with accounts `…-p7-aman/riya/karan/neha/eve-*`; the `expenses` delete above is new for it. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -393,9 +440,29 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Live site after 0007 | ✅ Phase 5 member query 200 again; signed in on `trip-split-olive.vercel.app` as the demo admin, the demo trip's canvas loads |
 | Not verified | ⚠️ real network drop/reconnect (only simulated events); the "Couldn't save" state (code path only); two admins editing the same window in the UI (DB-tested); role change + last-admin message in the UI (DB-tested in Phase 1); ParticipationDialog on a phone; search box with > 8 members; screen reader; other browsers |
 
+## 7e. Phase 7 test results (2026-12-08 ~02:50–03:30 IST, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ✅ 0 errors, 0 warnings |
+| `npx vitest run` | ✅ 18 files, **308 tests** (249 before + money 8, split 11, ledger 15, expenseEligibility 7 — incl. fast-check properties: allocations sum to total, balances sum to 0, order independence — + **18** `tests/db/expenses.test.ts`; `verify_security.sql` checks 1–104 in PGlite) |
+| `npm run build` | ✅ |
+| Hosted `verify_security.sql` (owner) | ✅ passed after 0008, and again after 0009 incl. CHECK 104 (owner's report; I did not see the output) |
+| **Hosted live API run, 5 accounts, 20 checks** | ✅ **20/20**: H01–H03 REST shape (trips→members embed, member names, ledger query with embedded allocations); H04 ₹100 / 3 = 33.34 / 33.33 / 33.33 (remainder to the earliest joiner); H05 exact ₹1,199.99 of ₹1,200 → `allocation_sum_mismatch`; H06 outsider reads nothing / can't record, members can't write the tables; H07 late joiner: member refused, admin `override_required`, admin override recorded, window untouched; H08 advance at moment of use OK, still no bypass for a late joiner; **H09 two simultaneous edits from one version → exactly one saves, the other `expense_conflict`**; H10 non-recorder refused, admin may edit; H11 soft delete; H12 deleting a stop keeps its expense + label; H13 insert on a journey with an expense → neither lost nor duplicated; **H14 3 parallel adds from 3 members + a double-submitted add (same client id, parallel) → 4 rows**; H15 reconciliation; H16 member sets a ₹15,000 estimate, actual total unchanged; H17 completed trip refuses expenses; **D01–D03 Rajasthan demo: total ₹12,600, Aman +4,900 (paid 9,000 / share 4,100), Riya −1,700, Karan −2,900, Neha −300 (read as Neha), ₹15,000 estimate leaves ₹12,600.** _First run: every create failed with the 0009 bug (real, fixed). Two further runs had script bugs (PowerShell case-insensitive `$a` overwrote `$A`; origin/return both named "Delhi"; array counting) — fixed; final run clean._ |
+| **Browser, two sessions** (Aman admin `localhost`, Riya member `[::1]`), demo "__live_test__ Rajasthan Trip" | ✅ Expenses page totals/balances exactly as above; budget card "Estimated ₹15,000 across 1 item · recorded there ₹9,000 · ₹6,000 below estimate"; filters list "Fri 20 Nov · outside the trip dates" for the advance; canvas badges ₹9,000 / ₹2,400 / ₹1,200 (journey chip), tooltip "₹9,000 spent (1 expense), estimated ₹15,000"; Riya: stop panel → "Add expense to this stop" → context, moment (6 Dec 19:30) and suggestion (Aman, Riya, Karan ₹200 each; Neha "Not joined yet") pre-filled → saved → **Aman's open Expenses page updated live** (₹13,200, share ₹4,300, owed ₹4,700); Riya edited → delete with confirmation → **Aman back to ₹12,600 / +₹4,900 live** |
+| Mobile 390×844 (+ 348 px pane) | ✅ after fixes found in this run: summary tiles no longer run together, balance amounts consistent (₹4,900), balances become a stacked list on phones (the table hid the Balance column), header actions are 44 px icon squares so the title keeps room. Form picker fixes from the same run: journeys in route order, "Delhi (start)" / "Delhi (return)", food/tea stops default to Food. |
+| Not verified | ⚠️ expense form + panel on a real phone (emulated only); collapsed group card total in the browser (unit-tested `groupTotal`, not clicked); exact-split UI and the admin-override checkbox in the browser (DB/API-tested); realtime after a real network drop; currencies with exponent 0 in the UI (unit-tested); screen reader; other browsers; signed-in use of the live Vercel URL (Phase 7 not deployed yet) |
+
 ## 8. Known bugs / limitations / mocks
 
-- **Mocks: none.** Phase 6 known issues / limitations:
+- **Mocks: none.** Phase 7 known issues / limitations:
+  - Receipts / photo uploads (P2) are not built.
+  - Balances show who owes/is owed; **who pays whom** (settlement) is Phase 8.
+  - Currency stays fixed per trip; no FX.
+  - Realtime refetches the whole ledger on any expense event (fine for hackathon-sized trips).
+  - Advance without a "used on" date uses overlap with the trip's planned dates, so someone joining on the last day counts as eligible for a whole-trip booking — the user can untick them.
+  - Equal split needs at least 1 minor unit per person (₹0.03 can't be split among 4).
+- Phase 6 known issues / limitations:
   - A person leaving **at** a stop's time is not counted at that stop (`until` is exclusive): "Use the stop's departure" for the leaving stop leaves them out of that stop. Admins can set the leave time a minute later or tick them (admin override).
   - Inserting a stop on a journey with a participant list gives both new journeys the default "everyone" mode (the list is not copied); moving stops keeps lists with the leg rows. Deleting a stop that was inserted on a timed journey can drop that journey's details (Phase 3 delete semantics: the kept leg is a fresh unspecified one) — seen once while testing; demo data restored by hand.
   - Location-group name/notes and trip Settings are still row-version guarded (a concurrent edit to a different field of the same row is reported as a conflict there).
@@ -423,7 +490,7 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
   - Repeated inserts at the same spot lengthen `order_key`s; no rebalance is implemented (measured: longest key 4 chars after 34 sequential inserts; a 43-stop mixed-ops DB test stays valid).
   - Several stops cannot be dragged as a group, and drag is mouse/touch only (keyboard users use the panel's earlier/later buttons).
   - Estimated costs and day partitions are not built (Phase 5+).
-- The Expenses, Members-participation and Analysis views remain honest placeholders where later phases apply.
+- The Analysis view remains an honest placeholder (Phase 8).
 - Invites never expire; there is no per-invite revocation; no `join_trip` attempt throttling.
 - `useWorkspaceData` swallows background-refresh errors by design (keeps showing the last good data); a persistent outage is only surfaced on the next explicit load.
 - Two `<dialog>`s can exist on the Members route (layout + view each mount an `InviteDialog`); harmless but slightly redundant.
@@ -431,16 +498,15 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 7
+## 9. Readiness for Phase 8
 
-Ready. `src/domain/eligibility.ts` exposes `suggestParticipants` (eligible / excluded with reasons / suggested, using a stop or journey's explicit list when given) and the boundary rule, both tested; participation windows, joining/leaving stops and per-item participant lists are persisted and realtime. Phase 7 must persist allocations (`expense_allocations`) at save time and never recompute them from current windows; advance expenses pass the usage moment (§4d). Nothing in Phase 6 touches money.
+Ready. `src/domain/ledger.ts` gives exact per-member `paid` / `consumed` / `net` (integers, Σ net = 0, reconciliation check) from the persisted allocations; Phase 8 adds settlement (bitmask DP / greedy fallback), recorded settlement payments, close/reopen, analysis charts and the trip report on top. Nothing in Phase 7 computes who pays whom.
 
 ## 10. Recommended next steps
 
-1. Owner: smoke-test the live Members page and a stop's "Who's taking part" with your own trip (Phase 6 is deployed; the agent checked the demo trip's Members page signed in).
-2. Owner (optional): re-run `supabase/tests/verify_security.sql` to see CHECK 84 pass on the hosted project.
-3. Owner: run the cleanup SQL (§6) before the demo/submission.
-4. Phase 7 (expense engine) — only when the owner starts it.
+1. Owner: OK the push of the Phase 7 commit (0008 + 0009 are already on the hosted DB, so the deploy is safe), then smoke-test "Add expense" on the live site.
+2. Owner: run the cleanup SQL (§6, now including `expenses`) before the demo/submission.
+3. Phase 8 (balances → settlement, close, analysis) — only when the owner starts it.
 
 ## 11. Time log
 
@@ -462,3 +528,6 @@ Ready. `src/domain/eligibility.ts` exposes `suggestParticipants` (eligible / exc
 | 2026-12-08 ~02:00 | Owner applied hotfix 0007 → live site verified working again |
 | 2026-12-08 ~02:15 | Phase 6 implemented, hosted-verified (25 live checks, two-session browser run, 390 px); committed locally |
 | 2026-12-08 ~02:25 | Phase 6 pushed (428f6c8); Vercel redeployed — bundle hashes match the verified build, live Members page checked signed in |
+| 2026-12-08 ~02:50 | Phase 7 code + tests done; owner applied 0008 + verify_security (passed) |
+| 2026-12-08 ~03:00 | Hosted check found every expense save failing (deferred trigger privileges) → 0009 written; owner applied it + verify_security (passed) |
+| 2026-12-08 ~03:30 | Phase 7 hosted-verified (20 live checks, two-session browser run, 390 px); committed locally |

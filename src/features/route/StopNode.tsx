@@ -8,6 +8,8 @@ import { useCanvasActions } from './canvasActions'
 import { StopIcon } from './icons'
 import { PeopleBadge } from './PeopleBadge'
 import type { PeopleSummary } from './participants'
+import type { SpendSummary } from '@/features/expenses/routeSpend'
+import { SpendBadge } from '@/features/expenses/SpendBadge'
 
 export type StopNodeData = {
   stop: Stop
@@ -19,6 +21,8 @@ export type StopNodeData = {
   warnings: string[]
   /** Who takes part (null on a one-person trip). */
   people: PeopleSummary | null
+  /** Actual spend / estimate (null = nothing recorded and no estimate: show nothing). */
+  spend: SpendSummary | null
 }
 export type StopFlowNode = Node<StopNodeData, 'stop'>
 
@@ -35,7 +39,7 @@ const CATEGORY: Record<StopType, { bar: string; chip: string; eyebrow: string }>
 const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1, minWidth: 0, minHeight: 0 }
 
 function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
-  const { stop, timeText, durationText, warnings, people } = data
+  const { stop, timeText, durationText, warnings, people, spend } = data
   const unscheduled = !stop.arrival_at && !stop.departure_at
   const second = [durationText, stop.schedule_tentative ? 'Tentative' : null].filter(Boolean).join(' · ')
   const { onSelectStop } = useCanvasActions()
@@ -79,9 +83,12 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
           </p>
         </div>
       </div>
-      {/* Footer: planned timing (trip timezone); room for participants / spend indicators in later phases. */}
+      {/* Footer: planned timing (trip timezone), spend, participants. */}
       <div className="mt-auto flex min-w-0 flex-col pl-0.5" data-slot="indicators" title={warnings.length ? warnings.join('\n') : timeText}>
-        <p className={'truncate text-[0.6875rem] leading-snug ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</p>
+        <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug">
+          <span className={'min-w-0 flex-1 truncate ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</span>
+          {spend && <SpendBadge spend={spend} />}
+        </p>
         {(second || warnings.length > 0 || people) && (
           <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug text-ink-muted">
             {warnings.length > 0 && (

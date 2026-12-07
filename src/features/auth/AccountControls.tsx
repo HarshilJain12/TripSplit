@@ -37,7 +37,7 @@ export function AccountControls({ compact = false }: { compact?: boolean }) {
         onClick={handleSignOut}
         disabled={signingOut}
         aria-label={compact ? 'Log out' : undefined}
-        className={buttonClass('secondary', compact ? 'px-3' : 'px-3')}
+        className={buttonClass('secondary', compact ? 'px-3 max-sm:w-11 max-sm:px-0!' : 'px-3')}
       >
         <LogOut className="size-4" aria-hidden="true" />
         <span className={compact ? 'hidden lg:inline' : ''}>{signingOut ? 'Logging out…' : 'Log out'}</span>

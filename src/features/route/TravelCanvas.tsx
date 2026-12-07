@@ -36,6 +36,7 @@ import { LegEdge, type LegFlowEdge } from './LegEdge'
 import { RegionNode, type RegionFlowNode } from './RegionNode'
 import { useRoute } from './routeContext'
 import { useRoutePeople } from './participants'
+import { useRouteSpend } from '@/features/expenses/routeSpend'
 import { StopNode, type StopFlowNode } from './StopNode'
 
 const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
@@ -110,6 +111,8 @@ function CanvasBody({
 
   // Who takes part in each stop / journey (derived from travel dates + explicit lists).
   const people = useRoutePeople(model)
+  // Actual spend (from the ledger) and estimates per stop / journey / group — never "₹0".
+  const spend = useRouteSpend(model)
 
   // While dragging, the node's live position is held here — locally only, no writes.
   // It is tied to the layout it started from, so it vanishes as soon as the saved layout arrives.
@@ -146,6 +149,7 @@ function CanvasBody({
           durationText: stayDuration(stop, tz),
           warnings: (warnings.stops.get(stop.id) ?? []).map((w) => w.message),
           people: people.get(stop.id) ?? null,
+          spend: spend.get(stop.id) ?? null,
         },
         draggable: canEdit && !busy,
         selected: selection?.kind === 'stop' && selection.id === stop.id,
@@ -166,7 +170,7 @@ function CanvasBody({
         position: overrides?.[item.group.id] ?? box.position,
         width: box.width,
         height: box.height,
-        data: { group: item.group, stopCount: item.stops.length, rangeText: rangeTexts.get(item.group.id) ?? null },
+        data: { group: item.group, stopCount: item.stops.length, rangeText: rangeTexts.get(item.group.id) ?? null, spend: spend.get(item.group.id) ?? null },
         draggable: canEdit && !busy,
         selected: selection?.kind === 'group' && selection.id === item.group.id,
         connectable: false,
@@ -207,7 +211,7 @@ function CanvasBody({
       })
     }
     return out
-  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people])
+  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people, spend])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
@@ -225,13 +229,14 @@ function CanvasBody({
           timingText: legTimingLabel(v.leg, tz),
           warnings: (warnings.legs.get(v.leg.id) ?? []).map((w) => w.message),
           people: people.get(v.leg.id) ?? null,
+          spend: spend.get(v.leg.id) ?? null,
         },
         selected: selection?.kind === 'leg' && selection.id === v.leg.id,
         focusable: true,
         deletable: false,
         zIndex: 1,
       })),
-    [model, collapsed, selection, tz, warnings, people],
+    [model, collapsed, selection, tz, warnings, people, spend],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AnyNode>>(

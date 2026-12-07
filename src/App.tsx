@@ -49,14 +49,15 @@ export default function App() {
           {/* The trip workspace has its own compact shell (no site footer) so the canvas gets the space. */}
           <Route element={<ProtectedRoute />}>
             <Route path="/trip/:tripId" element={<TripWorkspaceLayout />}>
-              {/* Canvas, Timeline and Members share one RouteProvider: the same persisted itinerary. */}
+              {/* Views that need the itinerary wait for it here (the RouteProvider is in the workspace shell). */}
               <Route element={<RouteLayout />}>
                 <Route index element={<CanvasView />} />
                 <Route path="timeline" element={<TimelineView />} />
                 {/* Members shows joining/leaving stops, so it reads the same itinerary. */}
                 <Route path="members" element={<MembersView />} />
+                {/* Expenses name their stop / journey and can be linked to one. */}
+                <Route path="expenses" element={<ExpensesView />} />
               </Route>
-              <Route path="expenses" element={<ExpensesView />} />
               <Route path="analysis" element={<AnalysisView />} />
               <Route path="settings" element={<SettingsView />} />
               <Route element={<RouteLayout />}>

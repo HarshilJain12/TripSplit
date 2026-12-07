@@ -1,12 +1,16 @@
 import { Link, NavLink } from 'react-router'
-import { ArrowLeft, BarChart3, Map as MapIcon, ReceiptText, Rows3, Settings, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Map as MapIcon, Plus, ReceiptText, Rows3, Settings, UserPlus, Users } from 'lucide-react'
 import { AccountControls } from '@/features/auth/AccountControls'
+import { useExpenses } from '@/features/expenses/expensesContext'
 import { returnDestination, STATUS_LABEL } from '@/features/trips/display'
 import { SyncIndicator } from '@/features/workspace/SyncIndicator'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { formatDateRange } from '@/lib/format'
 import { buttonClass } from '@/ui/buttonStyles'
 import { TicketLabel } from '@/ui/TicketLabel'
+
+/** Header actions are icon-only squares on phones so the trip name keeps room. */
+const PHONE_ICON = 'max-sm:w-11 max-sm:px-0!'
 
 const VIEWS = [
   { to: '', label: 'Canvas', icon: MapIcon, end: true },
@@ -25,7 +29,9 @@ const VIEWS = [
  * summary line) so the canvas keeps almost the whole screen.
  */
 export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
-  const { trip, members, isAdmin } = useTripWorkspace()
+  const { trip, members, me, isAdmin } = useTripWorkspace()
+  const { openForm } = useExpenses()
+  const canRecord = trip.status !== 'completed' && me?.status === 'active'
   const active = members.filter((m) => m.status === 'active').length
   const back = returnDestination(trip)
   // "A → B" when the trip returns to where it started, "A → B → C" otherwise.
@@ -48,14 +54,22 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
 
         <h1 className="col-start-2 truncate text-lg leading-tight sm:text-xl">{trip.name}</h1>
 
-        <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-end gap-1.5 sm:row-span-2">
-          <button type="button" onClick={onInvite} className={buttonClass('primary', 'px-3')}>
+        <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-end gap-1 sm:row-span-2 sm:gap-1.5">
+          {/* Global quick-add: one tap from any view, in the header so it never covers the canvas. */}
+          {canRecord && (
+            <button type="button" onClick={() => openForm({ mode: 'create' })} className={buttonClass('primary', 'px-3 ' + PHONE_ICON)}>
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Add expense</span>
+              <span className="sr-only sm:hidden">Add expense</span>
+            </button>
+          )}
+          <button type="button" onClick={onInvite} className={buttonClass(canRecord ? 'secondary' : 'primary', 'px-3 ' + PHONE_ICON)}>
             <UserPlus className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Invite friends</span>
-            <span className="sr-only sm:hidden">Invite friends</span>
+            <span className="hidden lg:inline">Invite friends</span>
+            <span className="sr-only lg:hidden">Invite friends</span>
           </button>
           {isAdmin && (
-            <Link to="settings" aria-label="Trip settings" className={buttonClass('secondary', 'px-3')}>
+            <Link to="settings" aria-label="Trip settings" className={buttonClass('secondary', 'px-3 ' + PHONE_ICON)}>
               <Settings className="size-4" aria-hidden="true" />
               <span className="hidden xl:inline">Settings</span>
             </Link>

@@ -50,6 +50,8 @@ import { DateTimeInput, OvernightChip, WarningList, type DateTimeValue } from '.
 import { useRoute } from './routeContext'
 import { useFieldDraft } from './useFieldDraft'
 import { ParticipantSelector } from './ParticipantSelector'
+import { ContextExpenses } from '@/features/expenses/ContextExpenses'
+import { useExpenses } from '@/features/expenses/expensesContext'
 import { useParticipationWindows } from './participants'
 import { groupParticipationSummary, legParticipation, stopParticipation } from '@/domain/eligibility'
 import { groupNameSchema, notesSchema, stopNameSchema } from './schemas'
@@ -418,6 +420,8 @@ function StopDetails({ stop, onGone, onSelect }: { stop: Stop; onGone: () => voi
         onChange={(mode, add, remove) => route.setParticipants('stop', stop.id, mode, add, remove)}
       />
 
+      <ContextExpenses kind="stop" item={stop} editable={editable} />
+
       {editable && (
         <section aria-labelledby="pos-heading" className="border-t border-line pt-4">
           <h3 id="pos-heading" className="text-base">
@@ -509,6 +513,11 @@ function DeleteStopDialog({ stop, open, onClose, onDeleted }: { stop: Stop; open
   const before = model.stops[i - 1]
   const after = model.stops[i + 1]
   const lost = [model.legBefore.get(stop.id), model.legAfter.get(stop.id)].filter((l): l is Leg => !!l && legHasInfo(l))
+  const { totals } = useExpenses()
+  const kept = [totals.stops.get(stop.id), totals.legs.get(model.legBefore.get(stop.id)?.id ?? ''), totals.legs.get(model.legAfter.get(stop.id)?.id ?? '')].reduce(
+    (n, t) => n + (t?.count ?? 0),
+    0,
+  )
 
   async function confirm() {
     setWorking(true)
@@ -537,6 +546,12 @@ function DeleteStopDialog({ stop, open, onClose, onDeleted }: { stop: Stop; open
           <Alert variant="info" title="Connection details will be dropped">
             The connections to and from this stop have details ({lost.map((l) => modeLabel(l.mode)).join(', ')}
             {lost.some((l) => l.notes) ? ', notes' : ''}). The new connection starts empty.
+          </Alert>
+        )}
+        {kept > 0 && (
+          <Alert variant="info" title={`${kept} ${kept === 1 ? 'expense stays' : 'expenses stay'} in the ledger`}>
+            Expenses recorded on this stop or its connections are never deleted. They keep counting in totals and balances, and the expense list shows them as
+            “removed stop / journey”, where they can still be edited or linked elsewhere.
           </Alert>
         )}
         {error && <Alert variant="error">{error}</Alert>}
@@ -1076,6 +1091,8 @@ function LegDetails({ leg }: { leg: Leg }) {
         busy={route.busy}
         onChange={(mode, add, remove) => route.setParticipants('leg', leg.id, mode, add, remove)}
       />
+
+      <ContextExpenses kind="leg" item={leg} editable={editable} />
     </div>
   )
 }

@@ -43,6 +43,8 @@ export type Stop = {
   version: number
   /** Location group (organisational label on a contiguous run). Structural: changed via RPCs only. */
   group_id: string | null
+  /** Phase 7 (0008): ESTIMATED cost in minor units. Planning data only — never read by money code. Absent before 0008. */
+  est_cost_minor?: number | null
 }
 
 /**
@@ -72,6 +74,8 @@ export type Leg = {
   participant_ids: string[]
   notes: string | null
   version: number
+  /** Phase 7 (0008): ESTIMATED cost in minor units. Planning data only — never read by money code. */
+  est_cost_minor?: number | null
 }
 
 export type LayoutOffset = {

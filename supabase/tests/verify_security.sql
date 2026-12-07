@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0007) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0009) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -450,6 +450,130 @@ begin
           where contype = 'f' and conrelid = 'public.trip_members'::regclass
             and confrelid = 'public.profiles'::regclass) = 1,
     'CHECK 84 failed: trip_members has more than one foreign key to profiles (apply 0007)';
+end;
+$$;
+
+-- ------------------------------------------------- Phase 7: expenses ----
+-- Requires migration 0008.
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob   uuid := gen_random_uuid();
+  eve   uuid := gen_random_uuid();
+  trip  uuid;
+  trip2 uuid;
+  code  text;
+  dest  uuid;
+  bob_m uuid;
+  ali_m uuid;
+  foreign_m uuid;
+  v_from timestamptz;
+  v_exp uuid;
+  both_json text;
+  create_sql text;
+begin
+  insert into auth.users (id, email) values
+    (alice, 'verify7-alice@example.invalid'),
+    (bob,   'verify7-bob@example.invalid'),
+    (eve,   'verify7-eve@example.invalid');
+
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  trip  := public.create_trip('__verify_expenses__', 'Delhi', 'Jaipur', '2026-12-15', '2026-12-20');
+  trip2 := public.create_trip('__verify_expenses_2__', 'Delhi', 'Goa', '2026-12-15', '2026-12-20');
+  perform public.ensure_route(trip);
+  reset role;
+  select join_code into code from public.trips where id = trip;
+  perform set_config('request.jwt.claim.sub', bob::text, true);
+  set local role authenticated;
+  perform public.join_trip(code);
+  reset role;
+
+  select id into dest from public.stops where trip_id = trip and anchor = 'destination';
+  select id, participates_from into bob_m, v_from from public.trip_members where trip_id = trip and user_id = bob;
+  select id into ali_m from public.trip_members where trip_id = trip and user_id = alice;
+  select id into foreign_m from public.trip_members where trip_id = trip2 and user_id = alice;
+  -- Bob travels from 16 Dec 10:00.
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  set local role authenticated;
+  perform public.set_participation(bob_m, '2026-12-16T10:00:00+05:30', null, null, null, v_from, null);
+  reset role;
+
+  both_json := jsonb_build_array(jsonb_build_object('member_id', ali_m), jsonb_build_object('member_id', bob_m))::text;
+  create_sql := 'select public.create_expense(p_trip_id => %L, p_title => %L, p_amount_minor => %s, '
+             || 'p_category => ''food'', p_occurred_at => %L, p_paid_by => %L, p_split_method => %L, '
+             || 'p_allocations => %L::jsonb, p_override => %L)';
+
+  assert (select err from pg_temp.run_as(null, 'select * from public.expenses')) ilike '%permission denied%',
+    'CHECK 85 failed: anon can read expenses';
+  assert (select err from pg_temp.run_as(bob, format(create_sql, trip, '__v_exp__', 120000,
+      '2026-12-17T12:00:00+05:30', bob_m, 'equal', both_json, false))) is null,
+    'CHECK 86 failed: a member could not record an expense';
+  select id into v_exp from public.expenses where trip_id = trip and title = '__v_exp__';
+  assert (select sum(amount_minor) from public.expense_allocations where expense_id = v_exp) = 120000
+     and (select count(*) from public.expense_allocations where expense_id = v_exp) = 2,
+    'CHECK 87 failed: the equal split was not stored as allocation rows summing to the amount';
+  assert (select affected from pg_temp.run_as(eve, format('select * from public.expenses where trip_id = %L', trip))) = 0
+     and (select affected from pg_temp.run_as(eve, format('select * from public.expense_allocations where trip_id = %L', trip))) = 0,
+    'CHECK 88 failed: a non-member can read expenses or allocations';
+  assert (select err from pg_temp.run_as(eve, format(create_sql, trip, 'x', 100,
+      '2026-12-17T12:00:00+05:30', bob_m, 'equal', both_json, false))) ilike '%not_trip_member%',
+    'CHECK 89 failed: a non-member could record an expense';
+  assert (select err from pg_temp.run_as(bob, format(
+      'insert into public.expenses (trip_id, title, amount_minor, category, occurred_at, split_method, paid_by, recorded_by) '
+      || 'values (%L, ''x'', 1, ''food'', now(), ''equal'', %L, %L)', trip, bob_m, bob_m))) ilike '%permission denied%',
+    'CHECK 90 failed: expenses are writable without the RPC';
+  assert (select err from pg_temp.run_as(bob, format(
+      'update public.expense_allocations set amount_minor = 1 where expense_id = %L', v_exp))) ilike '%permission denied%',
+    'CHECK 91 failed: allocations are writable without the RPC';
+  assert (select err from pg_temp.run_as(bob, format(create_sql, trip, 'x', 120000, '2026-12-17T12:00:00+05:30', bob_m, 'exact',
+      jsonb_build_array(jsonb_build_object('member_id', ali_m, 'amount_minor', 60000),
+                        jsonb_build_object('member_id', bob_m, 'amount_minor', 59999))::text, false)))
+      ilike '%allocation_sum_mismatch%',
+    'CHECK 92 failed: an exact split that does not sum to the amount was accepted';
+  assert (select err from pg_temp.run_as(bob, format(create_sql, trip, 'x', 120000,
+      '2026-12-15T20:00:00+05:30', ali_m, 'equal', both_json, true))) ilike '%beneficiary_not_eligible%',
+    'CHECK 93 failed: a member charged someone before they joined (or used the admin override)';
+  assert (select err from pg_temp.run_as(alice, format(create_sql, trip, 'x', 120000,
+      '2026-12-15T20:00:00+05:30', ali_m, 'equal', both_json, false))) ilike '%override_required%',
+    'CHECK 94 failed: an admin included an ineligible member without an explicit override';
+  assert (select err from pg_temp.run_as(alice, format(create_sql, trip, '__v_override__', 120000,
+      '2026-12-15T20:00:00+05:30', ali_m, 'equal', both_json, true))) is null,
+    'CHECK 95 failed: an admin override was not accepted';
+  -- (a separate statement: a statement cannot see changes made by functions it calls)
+  assert (select override_by = ali_m from public.expenses where trip_id = trip and title = '__v_override__'),
+    'CHECK 95b failed: an admin override was not recorded on the expense';
+  assert (select err from pg_temp.run_as(bob, format(create_sql, trip, 'x', 120000, '2026-12-17T12:00:00+05:30', bob_m, 'equal',
+      jsonb_build_array(jsonb_build_object('member_id', foreign_m))::text, false))) ilike '%invalid_beneficiary%',
+    'CHECK 96 failed: a member of another trip was accepted as a beneficiary';
+  assert (select err from pg_temp.run_as(eve, format(
+      'select public.delete_expense(%L, 1)', v_exp))) ilike '%expense_not_found%',
+    'CHECK 97 failed: an outsider could delete an expense';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.expense_build_allocations(%L, 100, ''equal'', ''[]''::jsonb)', trip))) ilike '%permission denied%',
+    'CHECK 98 failed: clients can call an internal expense helper';
+  assert exists (select 1 from pg_trigger where tgname = 'expense_allocations_balanced'
+                 and tgrelid = 'public.expense_allocations'::regclass and tgdeferrable and tginitdeferred),
+    'CHECK 99 failed: the deferred allocation-sum constraint trigger is missing';
+  assert (select err from pg_temp.run_as(bob, format(
+      'select public.update_stop_fields(%L, ''{"est_cost_minor":1500000}'', ''{"est_cost_minor":null}'')', dest))) is null,
+    'CHECK 100 failed: a member could not set a stop estimate';
+  assert (select est_cost_minor from public.stops where id = dest) = 1500000,
+    'CHECK 100b failed: the stop estimate was not stored';
+  assert (select sum(amount_minor) from public.expenses where trip_id = trip and deleted_at is null) = 240000,
+    'CHECK 101 failed: an estimate changed the actual total';
+  assert (select count(*) from pg_constraint where contype = 'f' and conrelid = 'public.expenses'::regclass
+            and confrelid = 'public.trip_members'::regclass) = 2,
+    'CHECK 102 failed: expenses must have exactly two foreign keys to trip_members (paid_by, recorded_by)';
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    assert exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+                   and schemaname = 'public' and tablename = 'expenses'),
+      'CHECK 103 failed: expenses is not in the realtime publication';
+  end if;
+  -- 0009: the deferred balance check fires at COMMIT as the caller; it must run as its owner.
+  assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
+            and proname in ('expense_assert_balanced', 'expenses_check_balanced', 'expense_allocations_check_balanced')) = 3,
+    'CHECK 104 failed: migration 0009 not applied (balance check must be SECURITY DEFINER, else every expense save fails at commit)';
 end;
 $$;
 

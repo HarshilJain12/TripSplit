@@ -4,22 +4,14 @@ import { AlertCircle } from 'lucide-react'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { LoadingState } from '@/ui/Spinner'
-import { RouteProvider } from './RouteProvider'
 import { useRoute } from './routeContext'
 
 /**
- * Layout route for the two views that show the itinerary (Canvas and Timeline):
- * one shared RouteProvider, plus the loading / error states both need.
+ * Layout route for the views that need the itinerary (Canvas, Timeline,
+ * Members, Expenses): the loading / error states they share. The
+ * RouteProvider itself lives in the workspace shell (one per trip).
  */
 export default function RouteLayout() {
-  return (
-    <RouteProvider>
-      <RouteGate />
-    </RouteProvider>
-  )
-}
-
-function RouteGate() {
   const route = useRoute()
   if (route.status === 'loading') {
     return <LoadingState label="Opening your journey…" />

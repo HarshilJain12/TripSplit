@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 import { LockKeyhole } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
+import { ExpensesProvider } from '@/features/expenses/ExpensesProvider'
+import { RouteProvider } from '@/features/route/RouteProvider'
 import { InviteDialog } from '@/features/workspace/InviteDialog'
 import { useWorkspaceData } from '@/features/workspace/useWorkspaceData'
 import { WorkspaceHeader } from '@/features/workspace/WorkspaceHeader'
@@ -71,14 +73,20 @@ function Workspace({ tripId }: { tripId: string }) {
 
   return (
     <WorkspaceContext.Provider value={value}>
-      <div className="flex h-dvh flex-col">
-        <WorkspaceHeader onInvite={() => setInviteOpen(true)} />
-        {/* The shell stays mounted while views change; only <Outlet/> swaps. */}
-        <main className="min-h-0 flex-1 overflow-auto pb-16 md:pb-0">
-          <Outlet />
-        </main>
-      </div>
-      <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+      {/* One itinerary + one ledger for the whole workspace: every view, panel and the
+          header's quick-add read the same live data (no reload when switching views). */}
+      <RouteProvider>
+        <ExpensesProvider>
+          <div className="flex h-dvh flex-col">
+            <WorkspaceHeader onInvite={() => setInviteOpen(true)} />
+            {/* The shell stays mounted while views change; only <Outlet/> swaps. */}
+            <main className="min-h-0 flex-1 overflow-auto pb-16 md:pb-0">
+              <Outlet />
+            </main>
+          </div>
+          <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+        </ExpensesProvider>
+      </RouteProvider>
     </WorkspaceContext.Provider>
   )
 }

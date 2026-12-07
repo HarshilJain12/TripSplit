@@ -14,6 +14,8 @@ import type { JourneyTiming } from '@/domain/timing'
 import { modeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
 import type { PeopleSummary } from './participants'
+import type { SpendSummary } from '@/features/expenses/routeSpend'
+import { SpendBadge } from '@/features/expenses/SpendBadge'
 import { ModeIcon, VehicleGlyph } from './icons'
 
 export type LegEdgeData = {
@@ -26,6 +28,8 @@ export type LegEdgeData = {
   /** Who travels on this journey (null on a one-person trip). */
   people: PeopleSummary | null
   warnings: string[]
+  /** Actual spend / estimate on this journey (null = show nothing). */
+  spend: SpendSummary | null
 }
 export type LegFlowEdge = Edge<LegEdgeData, 'leg'>
 
@@ -108,10 +112,10 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
   if (!data) return null
   // Keep the on-canvas buttons tappable when the canvas is zoomed out (they live inside the zoomed layer).
   const grow = Math.min(2, Math.max(1, 1 / zoom))
-  const { leg, fromName, toName, timing, timingText, warnings, people } = data
+  const { leg, fromName, toName, timing, timingText, warnings, people, spend } = data
   // Passenger count only when it says something: an explicit list, or not everyone travels.
   const passengers = people && (people.selected || people.count < people.total) ? people : null
-  const chip = timing.overnight || timing.duration || warnings.length > 0 || !!passengers
+  const chip = timing.overnight || timing.duration || warnings.length > 0 || !!passengers || !!spend
 
   const [path, labelX, labelY] =
     leg.mode === 'flight'
@@ -191,8 +195,8 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
           <button
             type="button"
             onClick={() => onSelectLeg(leg.id)}
-            title={[timingText, ...warnings, passengers?.label].filter(Boolean).join('\n')}
-            aria-label={`Journey ${timingText ?? ''}${timing.overnight ? ', overnight' : ''}${warnings.length ? `, ${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}` : ''}${passengers ? `, ${passengers.label}` : ''}. Open details`}
+            title={[timingText, ...warnings, passengers?.label, spend?.label].filter(Boolean).join('\n')}
+            aria-label={`Journey ${timingText ?? ''}${timing.overnight ? ', overnight' : ''}${warnings.length ? `, ${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}` : ''}${passengers ? `, ${passengers.label}` : ''}${spend ? `, ${spend.label}` : ''}. Open details`}
             className="nodrag nopan absolute flex min-h-8 items-center"
             style={{ transform: `translate(-50%, 0) translate(${labelX}px, ${labelY + 16}px)`, pointerEvents: 'all', zIndex: 1100 }}
           >
@@ -210,6 +214,12 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
                   <Users className="size-3" aria-hidden="true" />
                   {passengers.count}
                 </span>
+              )}
+              {spend && (
+                <SpendBadge
+                  spend={spend}
+                  className={timing.duration || timing.overnight || warnings.length || passengers ? 'border-l border-line-strong pl-1' : ''}
+                />
               )}
             </span>
           </button>
