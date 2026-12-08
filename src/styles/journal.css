@@ -13,44 +13,11 @@
       radial-gradient(ellipse at 88% 92%, rgb(166 128 82 / 0.16), transparent 60%);
   }
 
-  /* The canvas desk: aged parchment (watercolour stains, burnt edges) framed by
-   * small line-art ornaments. Fixed to the viewport; the world map pans above it. */
+  /* The canvas desk: the owner-supplied vintage world map (see README, assets), fixed to the
+   * viewport and scaled to cover it; the journey pans and zooms above it. */
   .canvas-paper {
-    background-color: #e8cf9e;
-    background-image:
-      url('../assets/journal/orn-branch.svg'),
-      url('../assets/journal/orn-postmark.svg'),
-      url('../assets/journal/orn-landmark.svg'),
-      url('../assets/journal/parchment.svg');
-    background-repeat: no-repeat;
-    background-position:
-      left 0 top 0,
-      right 10px top 8px,
-      right 180px bottom 6px,
-      0 0;
-    background-size: 220px auto, 230px auto, 250px auto, cover;
-    box-shadow: inset 0 0 60px rgb(110 60 20 / 0.28);
-  }
-  @media (max-width: 767px) {
-    .canvas-paper {
-      background-image: url('../assets/journal/orn-branch.svg'), url('../assets/journal/parchment.svg');
-      background-position: left 0 top 0, 0 0;
-      background-size: 150px auto, cover;
-    }
-  }
-
-  /* Vintage world map in the viewport portal (see WorldMapLayer: pans 1:1, zooms gently). */
-  .world-map-layer {
-    position: absolute;
-    max-width: none;
-    height: auto;
-    pointer-events: none;
-    user-select: none;
-    transform-origin: 0 0;
-  }
-  .react-flow__viewport-portal {
-    z-index: -2;
-    pointer-events: none;
+    background: #d9b27c url('../assets/journal/vintage-world-map.webp') center / cover no-repeat;
+    box-shadow: inset 0 0 40px rgb(110 60 20 / 0.22);
   }
 
   /* A sheet of photo paper (panels, dialogs, cards). */

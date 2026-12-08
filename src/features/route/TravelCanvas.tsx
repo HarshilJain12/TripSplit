@@ -6,7 +6,6 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useViewport,
-  ViewportPortal,
   type EdgeTypes,
   type Node,
   type NodeTypes,
@@ -37,8 +36,6 @@ import { useRoute } from './routeContext'
 import { useRoutePeople } from './participants'
 import { useRouteSpend } from '@/features/expenses/routeSpend'
 import { StopNode, type StopFlowNode } from './StopNode'
-import { CompassRose } from './journalArt'
-import { WorldMapLayer } from './WorldMapLayer'
 import { inferScene } from './journalScene'
 
 const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
@@ -116,12 +113,6 @@ function CanvasBody({
       if (item.kind === 'group') out.set(item.group.id, { scene: inferScene(item.group.name, item.stops.map((s) => s.subtype), item.stops.map((s) => s.name)), index: ++index })
     return out
   }, [model])
-  // The world map is centred on the journey; the compass sits just below its bottom-left corner.
-  const sheet = useMemo(() => {
-    const b = boundsOf(layout.regions)
-    if (!b) return null
-    return { cx: b.x + b.width / 2, cy: b.y + b.height / 2, compassX: b.x + 4, compassY: b.y + b.height + 18 }
-  }, [layout.regions])
   const rangeTexts = useMemo(() => {
     const out = new Map<string, string | null>()
     for (const [id, stops] of model.groupStops) out.set(id, groupDateSummary(stops, tz, trip.start_date))
@@ -483,15 +474,6 @@ function CanvasBody({
             aria-label="Trip canvas. Drag to pan, pinch or scroll to zoom."
             className="canvas-paper"
           >
-            {/* Decorative world map + compass: pan with the journey, never take a click. */}
-            {sheet && (
-              <ViewportPortal>
-                <WorldMapLayer cx={sheet.cx} cy={sheet.cy} />
-                <div aria-hidden="true" className="pointer-events-none absolute opacity-80" style={{ left: sheet.compassX, top: sheet.compassY }}>
-                  <CompassRose size={128} />
-                </div>
-              </ViewportPortal>
-            )}
             <MiniMap
               pannable
               zoomable

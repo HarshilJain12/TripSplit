@@ -204,8 +204,9 @@ ours), zod, lucide-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/i
 @fontsource/special-elite (V2 branch), vite,
 @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (tests only),
 @electric-sql/pglite (tests only). Fonts: Inter, Fraunces and Caveat (SIL Open Font License) and Special Elite (Apache License 2.0),
-self-hosted via Fontsource. No chart library. All V2 illustrations (scenes, vehicles, compass, the vintage world map, parchment and its ornaments) are original SVG drawn for
-TripSplit; no external images are fetched.
+self-hosted via Fontsource. No chart library. All V2 illustrations (scenes, vehicles, compass) are original SVG drawn for
+TripSplit; no external images are fetched. Exception: the canvas backdrop `src/assets/journal/vintage-world-map.webp` is an image
+supplied by the project owner (third-party; source and licence to be confirmed and credited here by the owner).
 
 Project documents: [PROJECT_PLAN.md](PROJECT_PLAN.md) (specification) · [AGENTS.md](AGENTS.md) (engineering rules) ·
 [PROGRESS.md](PROGRESS.md) (state, test results, known issues) · [docs/DATABASE.md](docs/DATABASE.md) (schema and security).
