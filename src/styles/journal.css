@@ -39,12 +39,14 @@
     }
   }
 
-  /* Map lines that pan/zoom with the canvas (drawn in the viewport portal). */
-  .map-sheet {
+  /* Vintage world map in the viewport portal (see WorldMapLayer: pans 1:1, zooms gently). */
+  .world-map-layer {
     position: absolute;
+    max-width: none;
+    height: auto;
     pointer-events: none;
-    /* One vintage world map, centred on the journey (the sheet is the journey bounds + a margin). */
-    background: url('../assets/journal/world-map.svg') center / 4200px auto no-repeat;
+    user-select: none;
+    transform-origin: 0 0;
   }
   .react-flow__viewport-portal {
     z-index: -2;
