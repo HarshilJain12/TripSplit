@@ -5,7 +5,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 
 ## 1. Current state
 
-- **Phase 13 — interactive guided tour done on branch `visual-redesign`** (§15): first-visit invitation, a 10-step spotlight tour over the real UI (canvas → Timeline → Members → Expenses → Analysis), and a Help (?) button to replay it plus a controls reference. No dependency, no database change (per-user preference in `localStorage`). Typecheck, lint, **370 tests** (361 + 9 new) and build pass; walked through in headless Edge at 1440×900 and 390×844 plus edge cases. **Not merged to `main`, not in production, not pushed yet.**
+- **Phase 13 — interactive guided tour done on branch `visual-redesign`** (§15): first-visit invitation, a 10-step spotlight tour over the real UI (canvas → Timeline → Members → Expenses → Analysis), and a Help (?) button to replay it plus a controls reference. No dependency, no database change (per-user preference in `localStorage`). Typecheck, lint, **370 tests** (361 + 9 new) and build pass; walked through in headless Edge at 1440×900 and 390×844 plus edge cases. **Pushed (owner-approved, 2026-12-08 ~14:40 IST) → Vercel preview** `trip-split-git-visual-redesign-parole-jewellers.vercel.app` (Ready, commit `b26b36a`; behind Vercel login) — **the owner checked the tour there and confirmed it works.** Not merged to `main`, not in production.
 - **Phase 12 — V2 visual redesign done on branch `visual-redesign`** (§14): presentation-only "authentic travel journal" look. Typecheck, lint, **361 tests** (357 V1 + 4 new) and build pass; screenshots reviewed at 1440 px and 390 px. **Not merged to `main`, not in production.** Pushing the branch (for a Vercel preview) waits for the owner's approval.
 - **Phase 11 — V1 stable backup secured** (§13): tags `v1.0.0` and `v1-stable` and branch `backup/v1-stable` all point at **`8f42cfc`**, pushed to GitHub. Redesign work happens on **`visual-redesign`** only; production keeps deploying from `main`.
 - **Phases 9–10 (V1 polish, demo, final verification) are done** locally (typecheck, lint, **357 tests**, build) **and against the hosted project** (migration **0011 + `supabase/seed/demo_companions.sql` applied by the owner**, `verify_security.sql` incl. new checks 115–118c passed (owner-run, companions present so 118–118c ran); **27/27 consolidated live API checks** covering the whole edge-case matrix; demo trip created on the hosted API and inspected in the browser; 320 / 375 / 390 / 768 px sweep). See §4g and §7g, and the **PS compliance checklist in §7g**.
@@ -823,7 +823,8 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
   - **Mobile 390×844, same trip:** all 10 steps — card fully on screen, focus inside the card, the highlighted bottom tab / header button stays visible (steps 8–9 re-checked after a placement fix).
   - **Edge cases (viewer on a completed trip with no groups):** *I'll explore on my own* saves `dismissed`, no invitation on another view; Help → Restart starts at step 1 on the canvas; steps 3–4 fall back to text-only cards; ← / → work; Esc closes and returns to Timeline (where it was started).
 - Screenshots: `docs/screenshots/v2-tour-invite.jpg`, `v2-tour-step.jpg`, `v2-tour-mobile.jpg`.
-- **Not verified:** real touch devices, Firefox / Safari, a screen-reader pass, the Vercel preview (not pushed), reduced-motion in a real browser setting (code path only).
+- **Vercel preview (2026-12-08 ~14:50 IST):** pushed with the owner's approval; Vercel built the preview from `b26b36a` (Ready). The preview is behind Vercel Deployment Protection, so the agent could not open it; **the owner walked through the tour on it and reported "It works".**
+- **Not verified by the agent:** real touch devices, Firefox / Safari, a screen-reader pass, reduced-motion in a real browser setting (code path only).
 
 ### Limitations
 - The "already seen" flag is per browser (`localStorage`), so a user on a new device is invited once more.
@@ -832,5 +833,5 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Elements are re-measured every animation frame while the tour is open (cheap: a handful of `getBoundingClientRect` calls).
 
 ### Next steps
-1. Owner: approve pushing `visual-redesign` → Vercel preview; smoke-test the tour there on a phone.
-2. Only with explicit approval: merge into `main` (recovery steps in §13).
+1. ~~Push `visual-redesign` → Vercel preview; owner smoke-test~~ — done, owner confirmed the tour works.
+2. Only with explicit approval: merge into `main` (recovery steps in §13), then smoke-test production and list the tour among the README's live extras.
