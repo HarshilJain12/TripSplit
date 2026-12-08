@@ -18,9 +18,9 @@
     background-color: var(--color-paper);
     background-image:
       url('../assets/journal/grain.svg'),
-      radial-gradient(ellipse at 50% 45%, rgb(255 244 214 / 0.6), transparent 65%),
-      radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(166 110 50 / 0.24) 100%);
-    box-shadow: inset 0 0 130px rgb(138 90 52 / 0.38);
+      radial-gradient(ellipse at 50% 45%, rgb(255 249 228 / 0.8), transparent 65%),
+      radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(196 128 50 / 0.2) 100%);
+    box-shadow: inset 0 0 120px rgb(170 106 44 / 0.24);
   }
 
   /* Map lines that pan/zoom with the canvas (drawn in the viewport portal). */
@@ -131,8 +131,8 @@
   /* ---- Stop ephemera ------------------------------------------------------ */
   /* Transit: a ticket / boarding pass with a perforated stub on the right. */
   .ticket {
-    background-color: #dfecf5;
-    background-image: linear-gradient(to bottom, rgb(79 132 171 / 0.32) 0 18px, transparent 18px);
+    background-color: #d6e9f7;
+    background-image: linear-gradient(to bottom, rgb(63 135 189 / 0.42) 0 18px, transparent 18px);
   }
   .ticket-perf {
     position: absolute;
@@ -162,8 +162,8 @@
 
   /* Accommodation: an ochre reservation slip / luggage tag. */
   .slip {
-    background-color: #fae3ad;
-    background-image: linear-gradient(to bottom, rgb(220 166 60 / 0.9) 0 5px, transparent 5px);
+    background-color: #fbdd9c;
+    background-image: linear-gradient(to bottom, #e5aa32 0 5px, transparent 5px);
   }
   .tag-hole {
     position: absolute;
@@ -179,21 +179,22 @@
 
   /* Activity: a pinned memo note. */
   .memo {
-    background-color: #fff8e6;
+    background-color: #fffaee;
     background-image:
-      linear-gradient(to right, transparent 0 6px, rgb(185 82 44 / 0.3) 6px 7px, transparent 7px),
-      repeating-linear-gradient(to bottom, transparent 0, transparent 17px, rgb(44 88 120 / 0.16) 17px, rgb(44 88 120 / 0.16) 18px);
+      linear-gradient(to bottom, #62922f 0 4px, transparent 4px),
+      linear-gradient(to right, transparent 0 6px, rgb(196 83 43 / 0.5) 6px 7px, transparent 7px),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 17px, rgb(36 90 128 / 0.18) 17px, rgb(36 90 128 / 0.18) 18px);
   }
 
   /* Place (start / destination / return). */
   .place-card {
-    background-color: #fbe0d0;
-    background-image: linear-gradient(to bottom, rgb(185 82 44 / 0.75) 0 4px, transparent 4px);
+    background-color: #fbd7c3;
+    background-image: linear-gradient(to bottom, #c4532b 0 4px, transparent 4px);
   }
 
   /* Shared paper card edge + shadow for all ephemera. */
   .ephemera {
-    border: 1px solid rgb(121 86 60 / 0.28);
+    border: 1px solid rgb(121 86 60 / 0.34);
     box-shadow:
       0 1px 1px rgb(74 56 40 / 0.14),
       3px 6px 10px -6px rgb(58 40 24 / 0.5);
@@ -207,7 +208,7 @@
 
   /* A small framed sketch ("mini photo") on a stop card. */
   .mini-photo {
-    background: #f6e4bd;
+    background: #f9e2b0;
     border: 2px solid #fffaf0;
     box-shadow: 0 0 0 1px rgb(121 86 60 / 0.3), 1px 2px 3px rgb(58 40 24 / 0.3);
   }
@@ -224,7 +225,7 @@
 
   /* Opened journal page (an expanded location group). */
   .journal-page {
-    background-color: rgb(253 245 226 / 0.9);
+    background-color: rgb(255 244 222 / 0.95);
     background-image: url('../assets/journal/grain.svg');
     border: 1px solid rgb(121 86 60 / 0.35);
     box-shadow:
@@ -245,7 +246,7 @@
 
   /* Vehicle on a connection: a small paper label with an ink sketch. */
   .vehicle-label {
-    background: #fbf5e7;
+    background: #fffaf0;
     border: 1px solid rgb(74 56 40 / 0.35);
     box-shadow: 0 1px 1px rgb(74 56 40 / 0.16), 2px 4px 6px -3px rgb(58 40 24 / 0.45);
   }

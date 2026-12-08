@@ -37,9 +37,9 @@ export type LegFlowEdge = Edge<LegEdgeData, 'leg'>
 type Layer = { stroke: string; width: number; dash?: string; cap?: 'round' | 'butt'; opacity?: number }
 
 /** Parchment: the gap between rails / road markings shows the page through. */
-const PAPER = '#F0DDB5'
+const PAPER = '#F5E2B8'
 /** A selected route is re-inked in stamp red. */
-const SELECTED = '#b9522c'
+const SELECTED = '#c4532b'
 
 /**
  * Mode-specific line styling built from a few stacked SVG strokes on ONE path,
@@ -56,17 +56,17 @@ function layersFor(mode: TransportMode, selected: boolean): Layer[] {
   switch (mode) {
     case 'car':
       return [
-        { stroke: s('#6f6252'), width: 11, opacity: 0.92 },
+        { stroke: s('#5c5145'), width: 11, opacity: 0.92 },
         { stroke: '#fff3d1', width: 1.8, dash: '9 7' },
       ]
     case 'bus':
       return [
-        { stroke: s('#3f6f92'), width: 12, opacity: 0.92 },
+        { stroke: s('#2f6fa0'), width: 12, opacity: 0.92 },
         { stroke: '#f6c84c', width: 2, dash: '12 6' },
       ]
     case 'bike':
       return [
-        { stroke: s('#c0502e'), width: 6, opacity: 0.85 },
+        { stroke: s('#c9502a'), width: 6, opacity: 0.85 },
         { stroke: '#fff3d1', width: 1.2, dash: '4 4' },
       ]
     case 'train':
@@ -77,13 +77,13 @@ function layersFor(mode: TransportMode, selected: boolean): Layer[] {
       ]
     case 'metro':
       return [
-        { stroke: s('#dca63c'), width: 8, cap: 'round' },
+        { stroke: s('#e5aa32'), width: 8, cap: 'round' },
         { stroke: '#fbf3e0', width: 2.4, cap: 'round' },
       ]
     case 'flight':
-      return [{ stroke: s('#2c5878'), width: 2.6, dash: '10 7', cap: 'round' }]
+      return [{ stroke: s('#245a80'), width: 2.6, dash: '10 7', cap: 'round' }]
     case 'walk':
-      return [{ stroke: s('#4b7a24'), width: 4, dash: '0.1 8', cap: 'round' }]
+      return [{ stroke: s('#4f8a22'), width: 4, dash: '0.1 8', cap: 'round' }]
     default:
       return [{ stroke: s('#8c7b62'), width: 2, dash: '6 5' }]
   }
@@ -91,11 +91,11 @@ function layersFor(mode: TransportMode, selected: boolean): Layer[] {
 
 /** Label edge tint per mode (the sketch itself carries the colour). */
 const BADGE: Record<TransportMode, string> = {
-  car: 'border-[#6f6252]',
-  bus: 'border-[#3f6f92]',
-  bike: 'border-[#c0502e]',
+  car: 'border-[#5c5145]',
+  bus: 'border-[#2f6fa0]',
+  bike: 'border-[#c9502a]',
   train: 'border-[#3d2a1b]',
-  metro: 'border-[#dca63c]',
+  metro: 'border-[#e5aa32]',
   flight: 'border-slate-deep',
   walk: 'border-olive',
   unspecified: 'border-dashed border-line-strong',

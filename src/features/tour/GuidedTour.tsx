@@ -277,7 +277,7 @@ export function GuidedTour({ step, index, total, ready, settleMs, onNext, onBack
         {shownHoles.map((r, i) => (
           <g key={i}>
             <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="8" fill="none" stroke="#fff8e6" strokeOpacity="0.85" strokeWidth="4" />
-            <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="8" fill="none" stroke="#dca63c" strokeWidth="2.5" />
+            <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="8" fill="none" stroke="#e5aa32" strokeWidth="2.5" />
           </g>
         ))}
       </svg>

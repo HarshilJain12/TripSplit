@@ -101,7 +101,7 @@ function Rural() {
         <path d="M0 92q60-10 172 0M0 98q60-10 172 0M0 104q60-10 172 0" />
       </g>
       <rect x="40" y="52" width="24" height="16" fill="#e0b483" />
-      <path d="M37 53l15-12 15 12Z" fill="#b9522c" />
+      <path d="M37 53l15-12 15 12Z" fill="#c4532b" />
       <rect x="49" y="59" width="6" height="9" fill="#79563c" />
       <path d="M100 66v-14" stroke="#6b5640" strokeWidth="2" />
       <circle cx="100" cy="48" r="9" fill="#5a8236" />
@@ -219,7 +219,7 @@ function Car({ ink = INK }: G) {
 function Bus({ ink = INK }: G) {
   return (
     <g fill="none" stroke={ink} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
-      <path d="M3 18V6c0-1 1-2 2-2h31c2 0 5 4 5 8v6Z" fill="#4f84ab" />
+      <path d="M3 18V6c0-1 1-2 2-2h31c2 0 5 4 5 8v6Z" fill="#3f87bd" />
       <path d="M6 7h6v5H6zM14 7h6v5h-6zM22 7h6v5h-6zM30 7h5l3 5h-8z" fill="#ffe39a" />
       <path d="M3 14h38" strokeOpacity=".5" />
       <circle cx="11" cy="19" r="2.8" fill="#fbf5e7" />
@@ -232,7 +232,7 @@ function Bus({ ink = INK }: G) {
 function Scooter({ ink = INK }: G) {
   return (
     <g fill="none" stroke={ink} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
-      <path d="M12 17h14l3-6h-8c-4 0-8 2-9 6Z" fill="#c0502e" />
+      <path d="M12 17h14l3-6h-8c-4 0-8 2-9 6Z" fill="#c9502a" />
       <path d="M29 11l3-7h3M32 4h-2" />
       <path d="M31 6l4 11" />
       <path d="M14 11h7" strokeWidth="2.2" />
@@ -247,7 +247,7 @@ function Plane({ ink = INK }: G) {
   return (
     <g fill="none" stroke={ink} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
       <path d="M5 14c0-2 2-3 4-3h22l7 2c1 .4 1 1.6 0 2l-7 2H9c-2 0-4-1-4-3Z" fill="#e6e3d6" />
-      <path d="M17 11l6-8h3l-2 8M17 17l6 6h3l-2-6M6 11l-2-5h3l4 5" fill="#dca63c" />
+      <path d="M17 11l6-8h3l-2 8M17 17l6 6h3l-2-6M6 11l-2-5h3l4 5" fill="#e5aa32" />
       <path d="M31 12.5h3" />
       <path d="M38.5 10v8" strokeWidth="1" />
       <path d="M12 13.5h2M16 13.5h2M20 13.5h2" strokeOpacity=".6" />
@@ -259,7 +259,7 @@ function Metro({ ink = INK }: G) {
   return (
     <g fill="none" stroke={ink} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
       <path d="M16 6l4-4h4M20 2l4 4" strokeWidth="1" />
-      <path d="M4 19V8c0-1 1-2 2-2h28c3 0 6 5 6 9v4Z" fill="#dca63c" />
+      <path d="M4 19V8c0-1 1-2 2-2h28c3 0 6 5 6 9v4Z" fill="#e5aa32" />
       <path d="M7 9h6v5H7zM15 9h6v5h-6zM23 9h6v5h-6zM31 9h3l3 5h-6z" fill="#f6efe1" />
       <circle cx="11" cy="20.5" r="2.2" fill="#fbf5e7" />
       <circle cx="31" cy="20.5" r="2.2" fill="#fbf5e7" />
@@ -333,7 +333,7 @@ export function CompassRose({ size = 150 }: { size?: number }) {
       <g stroke="#79563c" strokeOpacity=".55" strokeWidth=".7">
         <path d="M-31 -31L31 31M31 -31L-31 31" />
       </g>
-      <path d="M0 -52L6 -6L0 0L-6 -6Z" fill="#b9522c" fillOpacity=".75" />
+      <path d="M0 -52L6 -6L0 0L-6 -6Z" fill="#c4532b" fillOpacity=".75" />
       <path d="M0 52L6 6L0 0L-6 6Z" fill="#79563c" fillOpacity=".55" />
       <path d="M52 0L6 6L0 0L6 -6Z M-52 0L-6 6L0 0L-6 -6Z" fill="#45596a" fillOpacity=".5" />
       <path d="M0 -52L-6 -6L0 0Z M0 52L-6 6L0 0Z M52 0L6 -6L0 0Z M-52 0L-6 6L0 0Z" fill="#4a3828" fillOpacity=".25" />
