@@ -1,10 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~12:20 IST by Claude Code (end of Phases 9–10: V1 polish, per-user demo trip, final verification; pushed and deployed)._
+_Last updated: 2026-12-08 ~12:25 IST by Claude Code (Phase 11: V1 stable backup secured — see §13)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
+- **Phase 11 — V1 stable backup secured** (§13): tags `v1.0.0` and `v1-stable` and branch `backup/v1-stable` all point at **`8f42cfc`**, pushed to GitHub. Redesign work happens on **`visual-redesign`** only; production keeps deploying from `main`.
 - **Phases 9–10 (V1 polish, demo, final verification) are done** locally (typecheck, lint, **357 tests**, build) **and against the hosted project** (migration **0011 + `supabase/seed/demo_companions.sql` applied by the owner**, `verify_security.sql` incl. new checks 115–118c passed (owner-run, companions present so 118–118c ran); **27/27 consolidated live API checks** covering the whole edge-case matrix; demo trip created on the hosted API and inspected in the browser; 320 / 375 / 390 / 768 px sweep). See §4g and §7g, and the **PS compliance checklist in §7g**.
 - **Pushed (`8bef6d8`, owner-approved) and live on Vercel** since 2026-12-08 ~12:14 IST: the live `index.html` references the same bundle as the verified local build (`index-Zn0-tabo.js`; `App-D9WM42S_.js` contains `create_demo_trip`); `/trips`, a deep trip link and `/signup?next=…` return 200. **On the live URL**, signed in as the disposable admin, "Open the demo trip" created a new demo and opened its canvas (28 canvas nodes rendered); its Analysis shows ₹88,100, 97 % of ₹90,000, 3 payments / ₹34,999.99.
 - **V1 is feature-complete.** No mocks. P2 items not built: receipts, mark-as-paid, FX. The stable V1 commit hash is recorded in §9 once pushed; the `v1.0.0` tag and the V2 branch are **not** created (owner's instruction).
@@ -126,7 +127,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 8 Balances, close, analysis, settlement, recap | ✅ done (hosted-verified incl. migration 0010; pushed `4aa6b56` + deployed 2026-12-08) |
 | 9 Responsive & journal styling polish | ✅ done (audit fixes, 320–768 px sweep, landing page, demo entry points) |
 | 10 Edge-case testing, demo, deploy, README, submission | ✅ done (migration 0011 demo, 27/27 hosted edge-case run, README rewritten); submission form is the owner's step |
-| 11 Stable V1 backup (`v1.0.0`) | 🟡 stable commit recorded in §9; tag **not** created (owner decides) |
+| 11 Stable V1 backup (`v1.0.0`) | ✅ done: tags `v1.0.0` + `v1-stable`, branch `backup/v1-stable` at `8f42cfc` (§13) |
 | 12 Optional V2 redesign | ⏳ |
 
 ## 3. Setup requirements / remaining steps
@@ -384,6 +385,7 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-08 | **Phase 8:** the final report is **derived live from the frozen ledger**, not stored as a snapshot table; reopening + editing changes it (it becomes "Preliminary" again). | Decided |
 | 2026-12-08 | **Phase 8:** closing requires the **ledger fingerprint** the admin saw; `set_trip_status` can no longer close/reopen. A trip may be closed from Planning too (e.g. a trip recorded afterwards). | Decided |
 | 2026-12-08 | **Phase 8:** mark-as-paid (recorded settlement payments) and a node/arrow settlement diagram **not built** (optional P2 in the brief); the plan says payments happen outside TripSplit. | Decided (owner brief: skip if no time) |
+| 2026-12-08 | **Phase 11:** V1 preserved as tags `v1.0.0` and `v1-stable` plus branch `backup/v1-stable` (all `8f42cfc`). The V2 work branch is **`visual-redesign`** (owner's choice; replaces the plan's `v2-redesign`). Production stays on `main`; the redesign uses Vercel preview deployments only and must not make incompatible database changes. | Decided (owner) |
 | 2026-12-08 | **Phase 9 (demo):** a **per-user demo trip created by an RPC** with dormant companion accounts, instead of the planned anonymous sign-in + `clone_demo_trip` (G17) or a shared editable trip. Reasons: no auth setting to change, nobody can edit anyone else's demo, the demo is built through the same validated RPCs as real data, and dates stay current. Evaluators need a (free, instant) account. | Decided (agent, within the brief's "per-user demo" preference) |
 | 2026-12-08 | **Phase 9:** "Invite friends" removed from the header of completed trips (the dialog already explained joins are refused). | Decided |
 | 2026-12-08 | **Phase 9:** the allocation DELETE-guard change was left out of 0011 (test-data cleanup only; documented). | Decided |
@@ -715,3 +717,27 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 5. (1:05) Add expense from the header at Kasol: the split suggestion leaves Karan out (he has already left); exact split; save. Balances update.
 6. (1:30) Analysis: budget used, Settle up (3 payments), category doughnut, day bars. Close trip → confirmation → Final report.
 7. (1:50) Mention: exact paise, database-enforced roles and rules, real-time sync, 357 automated tests.
+
+## 13. V1 stable backup and recovery (Phase 11, 2026-12-08 ~12:25 IST)
+
+| Item | Value |
+|---|---|
+| Stable commit | **`8f42cfc`** (`docs: record Phase 9-10 push and live verification`); last code commit `8bef6d8` |
+| Tags (annotated) | `v1.0.0`, `v1-stable` → `8f42cfc` |
+| Backup branch | `backup/v1-stable` → `8f42cfc` (never commit to it) |
+| Production deployment | https://trip-split-olive.vercel.app/ — Vercel production branch `main`; serving `index-Zn0-tabo.js` = the verified build of `8bef6d8` (later commits are docs-only) |
+| Repository | https://github.com/HarshilJain12/TripSplit |
+| Redesign branch | `visual-redesign` (created from `main` after this note; local until its first push) |
+| Database | Hosted Supabase project: migrations **0001–0011 applied**, `supabase/seed/demo_companions.sql` run once, `verify_security.sql` (checks 1–118c) passed after 0011 (owner-run). No migration is pending. |
+| Checks at backup time | typecheck ✅, lint ✅, `npm test` ✅ 22 files / 357 tests, build ✅; secrets audit ✅ (only `.env.example` tracked, `.env.local` ignored, no key patterns in history) |
+
+**Rules for the redesign (V2)**
+- Work only on `visual-redesign` (or branches from it). Do not commit redesign work to `main` or `backup/v1-stable`, and never move or delete the V1 tags.
+- Pushing `visual-redesign` gives a **Vercel preview** URL; production (`main`) is untouched. The preview uses the **same Supabase project** (same env vars), so the redesign must stay UI-only: no migrations that change or remove existing tables, columns, RPC signatures or RLS. If a database change is ever unavoidable, it must be additive and backward-compatible with V1, applied with the owner's approval, and V1 must keep passing `verify_security.sql`.
+- Never force-push; merge into `main` only with the owner's explicit approval after the redesign is verified.
+
+**Returning to V1**
+1. Look at V1 locally: `git switch --detach v1.0.0` (or `git switch backup/v1-stable`).
+2. Restore V1 code on `main` without rewriting history (if a redesign was merged and must be undone): `git switch main`, then `git revert -m 1 <merge-commit>` (or `git revert <commit>…` for individual commits), run the checks, and push normally. Do **not** use `reset --hard` or force-push without the owner's approval.
+3. Production rollback without code changes: Vercel dashboard → Deployments → pick the deployment of `8bef6d8`/`8f42cfc` → **Promote to Production** (instant).
+4. Database: V1 needs exactly migrations 0001–0011 + the demo companions. As long as V2 adds nothing incompatible, no database step is needed to return to V1.

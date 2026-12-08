@@ -82,7 +82,7 @@ Before you write code: read `PROGRESS.md` "Current state" and "Next steps", then
 - Small, descriptive commits per chunk. Create a feature branch only if asked; otherwise commit on `main` once it is safe (builds + tests pass) so `main` is always deployable.
 - **Never** run destructive operations (`reset --hard`, `push --force`, `clean -fd`, branch/tag deletion, history rewrites) without the owner's explicit approval. Prefer a new commit over amending.
 - **Ask before** pushing to the remote, creating the public repo, and deploying — these publish content to the outside world. (Once the owner has said "push/deploy at the end of each phase", that standing instruction covers routine pushes; it does not cover force pushes or new public resources.)
-- Stable V1: tag `v1.0.0`, then work on branch `v2-redesign`.
+- Stable V1: tags `v1.0.0` / `v1-stable` and branch `backup/v1-stable` (all `8f42cfc`). V2 work happens on `visual-redesign` only (Vercel preview deployments; UI-only, no incompatible DB changes). Recovery steps: PROGRESS.md §13.
 - Never commit `node_modules`, build output, `.env*`, or large binaries. Screenshots for the README go in `docs/screenshots/` at reasonable size.
 
 ## 9. Environment notes (update as they change)
