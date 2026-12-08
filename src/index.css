@@ -11,7 +11,10 @@
     margin: 0;
     min-height: 100vh;
     background-color: var(--color-paper);
-    background-image: url('./assets/journal/grain.svg');
+    /* Handmade paper; a faint veil keeps muted text >= 4.5:1 over the darkest mottling. */
+    background-image:
+      linear-gradient(rgb(255 248 232 / 0.16), rgb(255 248 232 / 0.16)),
+      url('./assets/journal/paper.svg');
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.55;
