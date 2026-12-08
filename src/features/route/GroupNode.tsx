@@ -45,7 +45,7 @@ function GroupContainerView({ data, selected }: NodeProps<GroupFlowNode>) {
     >
       {/* The header is the drag handle: dragging it moves the whole group; the body stays pannable. */}
       <div className="group-drag-handle relative flex h-12 cursor-grab items-center gap-2 border-b border-dashed border-leather/30 pl-5 pr-1 active:cursor-grabbing">
-        <span className="nail left-[18px] top-[-6px]" aria-hidden="true" />
+        <span className="nail left-[6px] top-[6px]" aria-hidden="true" />
         <div className="min-w-0 flex-1 pt-0.5">
           <p className="hand truncate text-[1.5rem] leading-none text-ink" title={group.name}>
             {data.index > 0 && <span className="text-terracotta-deep">{data.index}. </span>}
@@ -86,8 +86,8 @@ function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
         className={'polaroid polaroid-print absolute inset-0 flex flex-col px-2.5 pb-1 pt-2.5 ' + (selected ? 'outline-2 outline-offset-2 outline-terracotta' : '')}
         style={{ transform: `rotate(${tilt}deg)` }}
       >
-        {/* The nail goes through the top border, just above the print, like a photo pinned to a map. */}
-        <span className="nail nail-lg left-1/2 top-[-4px] -ml-[11px]" aria-hidden="true" />
+        {/* Nailed through the top border, just above the print, like a photo fixed to a map. */}
+        <span className="nail nail-lg left-1/2 top-[-3px] -translate-x-1/2" aria-hidden="true" />
         <div className="polaroid-photo relative h-[124px] shrink-0">
           <SceneArt scene={data.scene} className="size-full" />
           <span

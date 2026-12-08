@@ -78,8 +78,8 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
       >
         {/* Category details (decorative). */}
         {ticket && <span aria-hidden="true" className="ticket-perf" />}
-        {/* Every card is nailed to the map (on a ticket, through the main part, not the stub). */}
-        <span aria-hidden="true" className={'nail top-[-6px] ' + (ticket ? 'left-[calc((100%_-_34px)/2_-_7px)]' : 'left-1/2 -ml-[7px]')} />
+        {/* Memo notes are nailed to the map at their top edge; tickets, slips and postcards just lie on it. */}
+        {type === 'activity' && <span aria-hidden="true" className="nail left-1/2 top-[-4px] -translate-x-1/2" />}
         {type === 'accommodation' && <span aria-hidden="true" className="tag-hole" />}
 
         <div className="flex min-h-0 items-start gap-2">

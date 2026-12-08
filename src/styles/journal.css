@@ -73,45 +73,33 @@
     text-transform: uppercase;
   }
 
-  /* ---- Nail (a domed brass push-pin, seen from above) ------------------
-   * Pure CSS, no filters: ::before is the shadow the pin casts on the paper
-   * (down and to the right, with the shaft's streak), ::after is the head.
-   * Size with --nail (default 14px). Decorative: never takes a click. */
+  /* ---- Nail (an old iron nail hammered flush into the paper, seen from above)
+   * Pure CSS, no filters. A flat head, not a ball: brushed-iron sheen
+   * (conic gradient), a dark rim, a hammer dent in the middle, a touch of
+   * rust, and only a tight contact shadow plus a dent ring in the paper.
+   * Size with --nail (default 11px). Decorative: never takes a click. */
   .nail {
-    --nail: 14px;
+    --nail: 11px;
     position: absolute;
     width: var(--nail);
     height: var(--nail);
+    border-radius: 50%;
     pointer-events: none;
     z-index: 3;
-  }
-  .nail::before {
-    content: '';
-    position: absolute;
-    left: 38%;
-    top: 40%;
-    width: 120%;
-    height: 85%;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at 25% 30%, rgb(40 24 8 / 0.55), rgb(40 24 8 / 0.22) 50%, transparent 72%);
-    transform: rotate(32deg);
-    transform-origin: 0 0;
-  }
-  .nail::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: radial-gradient(circle at 34% 30%, #fffbe2 0 9%, #f6d27a 22%, #d6a13d 48%, #9a6c1f 78%, #5a3c0c 100%);
+    background:
+      radial-gradient(circle at 52% 50%, rgb(20 16 12 / 0.55) 0 10%, rgb(20 16 12 / 0.15) 16%, transparent 22%),
+      radial-gradient(circle at 70% 72%, rgb(150 72 28 / 0.45), transparent 45%),
+      conic-gradient(from 210deg, #6d6760, #c9c4bb 12%, #77716a 28%, #a9a39a 46%, #5a554f 64%, #b7b1a8 82%, #6d6760);
     box-shadow:
-      0 0 0 0.6px rgb(70 44 10 / 0.8),
-      inset -1px -1.5px 1.5px rgb(70 44 10 / 0.45),
-      inset 1px 1px 1px rgb(255 248 220 / 0.7);
+      0 0 0 1px #2f2a24,
+      inset 0 0 0 1px rgb(255 250 235 / 0.22),
+      inset -1px -1px 1px rgb(0 0 0 / 0.35),
+      1px 1.5px 1.5px rgb(30 20 10 / 0.55),
+      0 0 0 2.5px rgb(90 60 30 / 0.12);
   }
   .nail-lg {
-    --nail: 22px;
+    --nail: 15px;
   }
-
   /* ---- Polaroid ----------------------------------------------------------- */
   .polaroid {
     background-color: #fbf5e7;
