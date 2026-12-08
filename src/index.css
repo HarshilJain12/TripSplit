@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/journal.css';
 
 @layer base {
   html {
@@ -10,6 +11,7 @@
     margin: 0;
     min-height: 100vh;
     background-color: var(--color-paper);
+    background-image: url('./assets/journal/grain.svg');
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.55;
@@ -45,13 +47,6 @@
     background-size: 22px 22px;
   }
 
-  /* Journal chapter heading accent: "Chapter I" style eyebrow. */
-  .chapter {
-    font-family: var(--font-serif);
-    font-style: italic;
-    color: var(--color-terracotta-deep);
-    letter-spacing: 0.01em;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

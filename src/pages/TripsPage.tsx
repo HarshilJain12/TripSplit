@@ -59,7 +59,7 @@ export default function TripsPage() {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="chapter text-sm">Your travel journal</p>
+          <p className="chapter text-[0.8125rem]">Your travel journal</p>
           <h1 className="mt-1 text-3xl sm:text-4xl">{name ? `Welcome, ${name}` : 'Your trips'}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -129,7 +129,7 @@ export default function TripsPage() {
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-10">
-            {GROUPS.map((g) => {
+            {GROUPS.map((g, gi) => {
               const items = list.filter((t) => t.status === g.status).sort((a, b) => byStart(a, b, g.status === 'completed' ? -1 : 1))
               if (items.length === 0) return null
               return (
@@ -143,6 +143,19 @@ export default function TripsPage() {
                         <TripCard trip={t} />
                       </li>
                     ))}
+                    {/* A blank postcard after the first group of trips: start the next journey. */}
+                    {GROUPS.findIndex((x) => list.some((t) => t.status === x.status)) === gi && (
+                      <li>
+                        <Link
+                          to="/trips/new"
+                          className="flex h-full min-h-44 flex-col items-center justify-center gap-1 rounded-[2px] border-2 border-dashed border-line-strong bg-surface/50 p-6 text-center text-forest hover:border-forest hover:bg-surface"
+                        >
+                          <Plus className="size-6" aria-hidden="true" />
+                          <span className="hand text-[1.75rem] leading-none">A new journey</span>
+                          <span className="text-sm text-ink-muted">Create a trip and invite your group</span>
+                        </Link>
+                      </li>
+                    )}
                   </ul>
                 </section>
               )

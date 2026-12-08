@@ -79,7 +79,7 @@ export default function ExpensesView() {
   const add = () => ledger.openForm({ mode: 'create' })
 
   return (
-    <ViewFrame chapter="The shared purse" title="Expenses" intro={`One ledger for everyone, in ${currency}. Amounts are exact to the ${currency === 'JPY' || currency === 'KRW' ? 'unit' : 'paisa / cent'}.`}>
+    <ViewFrame chapter="The shared purse" title="Expenses" aside="the expenditure journal" intro={`One ledger for everyone, in ${currency}. Amounts are exact to the ${currency === 'JPY' || currency === 'KRW' ? 'unit' : 'paisa / cent'}.`}>
       {!ledger.check.ok && (
         <Alert variant="error" title="The ledger doesn’t add up">
           Paid and consumed totals differ. Reload the page; if it persists, the data needs attention.

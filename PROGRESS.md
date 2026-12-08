@@ -1,10 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~12:25 IST by Claude Code (Phase 11: V1 stable backup secured — see §13)._
+_Last updated: 2026-12-08 ~13:15 IST by Claude Code (Phase 12: V2 "travel journal" redesign on `visual-redesign` — see §14)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
+- **Phase 12 — V2 visual redesign done on branch `visual-redesign`** (§14): presentation-only "authentic travel journal" look. Typecheck, lint, **361 tests** (357 V1 + 4 new) and build pass; screenshots reviewed at 1440 px and 390 px. **Not merged to `main`, not in production.** Pushing the branch (for a Vercel preview) waits for the owner's approval.
 - **Phase 11 — V1 stable backup secured** (§13): tags `v1.0.0` and `v1-stable` and branch `backup/v1-stable` all point at **`8f42cfc`**, pushed to GitHub. Redesign work happens on **`visual-redesign`** only; production keeps deploying from `main`.
 - **Phases 9–10 (V1 polish, demo, final verification) are done** locally (typecheck, lint, **357 tests**, build) **and against the hosted project** (migration **0011 + `supabase/seed/demo_companions.sql` applied by the owner**, `verify_security.sql` incl. new checks 115–118c passed (owner-run, companions present so 118–118c ran); **27/27 consolidated live API checks** covering the whole edge-case matrix; demo trip created on the hosted API and inspected in the browser; 320 / 375 / 390 / 768 px sweep). See §4g and §7g, and the **PS compliance checklist in §7g**.
 - **Pushed (`8bef6d8`, owner-approved) and live on Vercel** since 2026-12-08 ~12:14 IST: the live `index.html` references the same bundle as the verified local build (`index-Zn0-tabo.js`; `App-D9WM42S_.js` contains `create_demo_trip`); `/trips`, a deep trip link and `/signup?next=…` return 200. **On the live URL**, signed in as the disposable admin, "Open the demo trip" created a new demo and opened its canvas (28 canvas nodes rendered); its Analysis shows ₹88,100, 97 % of ₹90,000, 3 payments / ₹34,999.99.
@@ -128,7 +129,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 9 Responsive & journal styling polish | ✅ done (audit fixes, 320–768 px sweep, landing page, demo entry points) |
 | 10 Edge-case testing, demo, deploy, README, submission | ✅ done (migration 0011 demo, 27/27 hosted edge-case run, README rewritten); submission form is the owner's step |
 | 11 Stable V1 backup (`v1.0.0`) | ✅ done: tags `v1.0.0` + `v1-stable`, branch `backup/v1-stable` at `8f42cfc` (§13) |
-| 12 Optional V2 redesign | ⏳ |
+| 12 Optional V2 redesign | ✅ done locally on `visual-redesign` (§14); preview deploy pending owner approval; production untouched |
 
 ## 3. Setup requirements / remaining steps
 
@@ -741,3 +742,54 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 2. Restore V1 code on `main` without rewriting history (if a redesign was merged and must be undone): `git switch main`, then `git revert -m 1 <merge-commit>` (or `git revert <commit>…` for individual commits), run the checks, and push normally. Do **not** use `reset --hard` or force-push without the owner's approval.
 3. Production rollback without code changes: Vercel dashboard → Deployments → pick the deployment of `8bef6d8`/`8f42cfc` → **Promote to Production** (instant).
 4. Database: V1 needs exactly migrations 0001–0011 + the demo companions. As long as V2 adds nothing incompatible, no database step is needed to return to V1.
+
+## 14. Phase 12 — V2 "authentic travel journal" redesign (branch `visual-redesign`, 2026-12-08 ~12:40–13:15 IST)
+
+**Scope: presentation only.** No migration, no RPC/RLS/auth change, no change to money, split, ledger, eligibility, settlement or report code. `src/domain` changes are two display constants: `CARD_H` 128 → 212 (the collapsed group card is now a Polaroid; saved offsets are relative to the slot, so saved layouts stay valid) and `SECTION_LABEL.chapter` "Chapter 01" → "Chapter I".
+
+### Design system
+- Tokens (`src/styles/tokens.css`; V1 names kept so every screen restyled at once): parchment `#ECDFC3`, photo paper `#F8EFDC`, sand lines `#B39B78`, vintage ink `#4A3828` (body text, ~8:1), muted ink `#6B5640` (~4.9:1), route ink (primary, token `forest`) `#3F5568`, stamp red `#A45C43` / deep `#8A4631`, brass `#C4A15A` / `#8C7544`, dusty blue `#6D8295`, olive `#6D7657`, leather `#79563C`. Radii 2–5 px, paper-on-paper shadows.
+- Type: Fraunces (editorial headings), Inter (UI, forms, **all money**), Caveat (handwriting: captions, dates, notes — never money or inputs), Special Elite (typewriter eyebrows, stamps, ticket labels).
+- `src/styles/journal.css`: paper grain, canvas vignette, map sheet, Polaroid, brass pin (pure CSS), ticket + perforation, reservation slip + tag hole, memo, ink stamp, journal page with stitched binding, vehicle label. No per-node filters.
+
+### Assets (all original, in the repo, nothing fetched)
+- `src/assets/journal/map-tile.svg` (seamless decorative map: graticule, contours, river, dotted road — no real geography), `grain.svg` (paper grain), `hero-canvas.jpg` (a real screenshot of the redesigned demo-trip canvas, used on the landing page).
+- `src/features/route/journalArt.tsx`: 7 generic scenes (mountains, urban, coastal, rural, forest, heritage, journey road — no landmarks), 8 vehicle sketches (train, car, bus, scooter, plane, metro, footprints, undecided), compass rose.
+- `src/features/route/journalScene.ts` (+ 4 tests): scene from generic words in the group / stop names, then stop subtypes, else the road; stable tilt from an id; "DAY 02 · 16 DEC" → "Day 02 / 16 December"; Roman numerals.
+
+### Canvas
+- Map paper drawn in React Flow's `ViewportPortal` (pans and zooms with the journey, `pointer-events: none`, extends 2400 px around the route); compass rose below the first chapter.
+- Chapters: "CHAPTER I / Departure / The journey begins." (II Exploration / Collecting moments., III Return / The road back home.), written just above each chapter page; fit-view and "Jump to" leave room for them.
+- Day dividers: handwritten "Day 02 / 16 December" over a dashed ink line, at the top of the chapter.
+- Collapsed group = pinned Polaroid (scene print, "N stops" stamp, "1. Delhi" caption, dates, spend, "Open page", details). Only the inner print tilts (±2.4°, from the id); the node box and handles stay square.
+- Expanded group = opened journal page (stitched binding, brass pin, handwritten title, the same add / details / collapse buttons; the header is still the drag handle).
+- Stops: transit = ticket / boarding pass with perforated stub; accommodation = ochre reservation slip with tag hole; activity = pinned memo (tilts ±1.4°) with a framed sketch; place = postcard. Every card keeps name, category, schedule, status (now an ink stamp), participants, spend / estimate and the details button.
+- Routes: the same stroke-stack technique, re-inked (rails + sleepers, road + centre line, bus road, scooter lane, dashed flight arc, metro, footprint dots, neutral dashes). Vehicle badge = sketched vehicle on a paper label; the selected route animates the sketch (still off with reduced motion / the existing toggle). Unspecified = dashed line + "Select transport" (two lines; only the "?" label where the gap is under 140 px, so it never covers a neighbouring card's ⋯ button). The + insert button, chips and collapsed-group mapping are unchanged.
+
+### Other screens
+- View headings: typewriter eyebrow, serif title, handwritten aside ("Timeline — the journey so far", "Expenses — the expenditure journal", "Members — the travelling party"; Analysis is titled **"The Journey, in Numbers."**).
+- Timeline: handwritten day headings, Roman chapters, groups as journal pages. Members: passport-inspired cards (framed initials, typewriter labels; deliberately not official-looking). My Trips: pinned postcards with a generic scene from the destination name, plus an "A new journey" card. Landing: "Every journey has a story. / Plan it together." + the brief's subtitle, Get started / Sign in / demo, the real canvas screenshot as hero, three chapter notes (feature grid removed; no reviews or testimonials).
+- Status labels (`TicketLabel`) are rubber stamps.
+
+### Verification (2026-12-08 ~13:10 IST, this machine)
+- `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **23 files / 361 tests** (all 357 V1 tests unchanged and passing, incl. money, split, ledger, settlement brute-force / property tests and the PGlite DB/RLS tests) · `npm run build` ✅.
+- Financial output identical: Expenses / Analysis of the demo trip show ₹88,100 total, 97 % of ₹90,000, 3 payments / ₹34,999.99 — the same figures recorded for V1 in §1.
+- Screenshots (headless Edge via CDP, signed in as the disposable test user) at 1440×900 and 390×844: canvas (fit, zoomed, collapsed, expanded, 36-stop trip), landing, My Trips, Timeline, Expenses, Members, Analysis → `docs/screenshots/v2-*.jpg` (the V1 "before" shots are `v1-*.jpg`).
+- Performance: 36-stop / 5-group test trip, 41 nodes + 32 edges: continuous wheel-panning held ~61 fps in headless Edge without GPU — indicative only.
+- **Not verified:** real touch devices, Firefox / Safari, a screen-reader pass of the new canvas, the Vercel preview (not pushed yet), two-browser concurrency (no write path changed).
+
+### Decisions (Phase 12)
+- 2026-12-08 13:00 — Kept the V1 token *names* (forest / terracotta / mustard…) with new vintage values so every screen restyles without code changes; "forest" now means route-ink blue.
+- 2026-12-08 13:00 — New dependencies `@fontsource/caveat` (OFL-1.1) and `@fontsource/special-elite` (Apache-2.0): self-hosted handwriting and typewriter faces the brief asks for; declared in the README.
+- 2026-12-08 13:05 — Generic SVG scenes instead of photos: no licensing risk, no invented landmarks, tiny and fast. Photo uploads (brief P4) not built.
+- 2026-12-08 13:10 — Vehicle animation stays "selected connection only" (not hover) so dozens of routes stay cheap.
+
+### Limitations
+- Scenes are generic and inferred from words; a place without hints gets the neutral road.
+- Polaroid captions are one line (truncated with a tooltip; full name in the details panel).
+- The handwriting font is decorative only; never used for amounts or inputs.
+
+### Next steps
+1. Owner: approve pushing `visual-redesign` → Vercel builds a **preview** URL (production stays on `main` / V1).
+2. Smoke-test the preview on a phone and in a second browser.
+3. Only with explicit approval: merge into `main` (recovery steps in §13).

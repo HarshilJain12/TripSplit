@@ -82,7 +82,7 @@ export default function AnalysisView() {
   const rec = report.recap
 
   return (
-    <ViewFrame chapter="The final tally" title="Trip report" intro="What the trip cost, who paid what, and who pays whom to settle up.">
+    <ViewFrame chapter="Trip report · the final tally" title="The Journey, in Numbers." intro="What the trip cost, who paid what, and who pays whom to settle up.">
       {/* Final / preliminary */}
       <div
         className={`flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between ${

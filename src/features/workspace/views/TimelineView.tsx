@@ -234,6 +234,7 @@ export default function TimelineView() {
     <ViewFrame
       chapter="Day by day"
       title="Timeline"
+      aside="the journey so far"
       intro={`${formatDateRange(trip.start_date, trip.end_date)} · ${days} ${days === 1 ? 'day' : 'days'}. The itinerary in the order you’ll travel — the same route as the canvas, split into calendar days.`}
     >
       <p className="mb-5 text-sm text-ink-muted">
@@ -256,16 +257,16 @@ export default function TimelineView() {
             const label = SECTION_LABEL[b.section]
             return (
               <li key={`sec-${b.section}`} className={b.first ? 'mb-3' : 'mb-3 mt-8'}>
-                <p className="chapter text-sm">{label.chapter}</p>
-                <h3 className="text-2xl">{label.title}</h3>
+                <p className="chapter text-[0.8125rem]">{label.chapter}</p>
+                <h3 className="text-[1.75rem]">{label.title}</h3>
               </li>
             )
           }
           if (b.kind === 'day') {
             return (
-              <li key={`day-${b.dayKey}`} className="mb-2 mt-4 flex items-center gap-2 border-b border-dashed border-slate/50 pb-1">
+              <li key={`day-${b.dayKey}`} className="mb-2 mt-5 flex items-center gap-2 border-b border-dashed border-slate-deep/40 pb-1">
                 <CalendarDays className="size-4 text-slate-deep" aria-hidden="true" />
-                <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-slate-deep">{dayHeading(b.dayKey, trip.start_date, trip.end_date)}</h4>
+                <h4 className="hand text-[1.35rem] leading-none text-slate-deep">{dayHeading(b.dayKey, trip.start_date, trip.end_date)}</h4>
               </li>
             )
           }
@@ -281,7 +282,7 @@ export default function TimelineView() {
           const summary = groupDateSummary(b.allStops, tz, trip.start_date)
           return (
             <li key={`${group.id}-${stops[0]!.id}`} className="flex flex-col">
-              <details open className="group/tl rounded-lg border-2 border-dashed border-terracotta/45 bg-surface/50">
+              <details open className="group/tl journal-page relative rounded-sm pl-2">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
                   <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm border border-dotted border-terracotta/70 text-terracotta-deep">
                     <GroupIcon className="size-4" />
@@ -290,7 +291,7 @@ export default function TimelineView() {
                     <span className="block text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-terracotta-deep">
                       Location group{b.continued ? ' · continued' : ''}
                     </span>
-                    <span className="block break-words font-serif text-xl font-semibold leading-snug">{group.name}</span>
+                    <span className="hand block break-words text-[1.6rem] leading-tight">{group.name}</span>
                     <span className="block text-sm text-ink-muted">
                       {summary ? `${summary} · ` : ''}
                       {b.allStops.length} {b.allStops.length === 1 ? 'stop' : 'stops'}

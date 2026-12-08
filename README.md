@@ -10,6 +10,15 @@ Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *T
 
 ![Trip canvas of the demo trip](docs/screenshots/v1-canvas.jpg)
 
+> **Visual redesign (V2, branch `visual-redesign`, Vercel preview only).** An "authentic travel journal" look: aged map paper,
+> location groups as pinned Polaroids, stops as tickets / reservation slips / memo notes, sketched vehicles on every route,
+> handwritten day dividers and chapter titles. Presentation only: the database, permissions and all money logic are unchanged
+> (same 357 V1 tests pass, plus 4 for the decoration helpers). Production (`main`, tag `v1-stable`) still runs V1.
+> Screenshots: [canvas](docs/screenshots/v2-canvas.jpg) · [Polaroids close-up](docs/screenshots/v2-canvas-polaroids.jpg) ·
+> [opened group](docs/screenshots/v2-canvas-expanded-group.jpg) · [landing](docs/screenshots/v2-landing.jpg) ·
+> [my trips](docs/screenshots/v2-trips.jpg) · [timeline](docs/screenshots/v2-timeline.jpg) · [expenses](docs/screenshots/v2-expenses.jpg) ·
+> [members](docs/screenshots/v2-members.jpg) · [analysis](docs/screenshots/v2-analysis.jpg) · [mobile](docs/screenshots/v2-mobile-canvas.jpg).
+
 ## Try it in two minutes
 
 1. Open the live app and choose **Try the demo trip** (or *Get started*). Sign-up needs only a name, an e-mail and a password; there is no
@@ -191,9 +200,12 @@ app so deep links work.
 ## Open-source libraries
 
 react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow; canvas rendering and pan/zoom only, the itinerary logic is
-ours), zod, lucide-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/inter, @fontsource-variable/fraunces, vite,
+ours), zod, lucide-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/inter, @fontsource-variable/fraunces, @fontsource/caveat,
+@fontsource/special-elite (V2 branch), vite,
 @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (tests only),
-@electric-sql/pglite (tests only). Fonts: Inter and Fraunces (SIL Open Font License), self-hosted via Fontsource. No chart library.
+@electric-sql/pglite (tests only). Fonts: Inter, Fraunces and Caveat (SIL Open Font License) and Special Elite (Apache License 2.0),
+self-hosted via Fontsource. No chart library. All V2 illustrations (scenes, vehicles, compass, map paper) are original SVG drawn for
+TripSplit; no external images are fetched.
 
 Project documents: [PROJECT_PLAN.md](PROJECT_PLAN.md) (specification) · [AGENTS.md](AGENTS.md) (engineering rules) ·
 [PROGRESS.md](PROGRESS.md) (state, test results, known issues) · [docs/DATABASE.md](docs/DATABASE.md) (schema and security).

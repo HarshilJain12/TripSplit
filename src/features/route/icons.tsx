@@ -50,12 +50,6 @@ export function ModeIcon({ mode, className = 'size-4' }: { mode: TransportMode; 
   return <Icon className={className} aria-hidden="true" />
 }
 
-/** The vehicle glyph drawn inside the canvas SVG (the moving marker on a selected connection). */
-export function VehicleGlyph({ mode, color }: { mode: TransportMode; color: string }) {
-  const Icon = MODE_ICONS[mode]
-  return <Icon x={-7} y={-7} width={14} height={14} color={color} strokeWidth={2.2} />
-}
-
 const SUBTYPE_ICONS: Record<string, LucideIcon> = {
   // transit
   railway: TrainFront,

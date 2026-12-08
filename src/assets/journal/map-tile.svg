@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <!-- Original decorative map paper for the TripSplit canvas (seamless tile). No real geography. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 .5H640M.5 0V640M0 320.5H640M320.5 0V640" stroke="#45596a" stroke-opacity=".09"/>
+    <path d="M0 160.5H640M0 480.5H640M160.5 0V640M480.5 0V640" stroke="#45596a" stroke-opacity=".07" stroke-dasharray="2 7"/>
+    <g stroke="#79563c" stroke-opacity=".13">
+      <path d="M112 214c30-50 112-56 146-16 32 38 6 92-46 102-54 10-122-30-100-86z"/>
+      <path d="M136 218c22-32 86-36 106-8 20 28 2 62-36 68-40 6-88-20-70-60z"/>
+      <path d="M162 224c14-18 52-20 64-2 12 18 0 36-22 39-22 3-50-14-42-37z"/>
+      <path d="M436 452c34-30 104-24 122 14 18 38-20 70-70 70-52 0-88-48-52-84z"/>
+      <path d="M460 462c22-16 70-12 80 10 10 24-14 42-46 42-34 0-56-30-34-52z"/>
+      <path d="M484 474c10-6 32-4 36 6 4 12-8 20-22 19-14-1-24-14-14-25z"/>
+      <path d="M520 92c22-14 66-10 74 10 8 22-20 36-48 34-30-2-48-28-26-44z"/>
+      <path d="M538 100c12-6 34-4 38 6 4 10-10 18-24 16-16-2-24-14-14-22z"/>
+    </g>
+    <g stroke="#79563c" stroke-opacity=".12" stroke-width="1.2">
+      <path d="M96 268l-10 8M104 282l-11 6M116 296l-9 9M254 250l12 4M258 266l12 6M246 284l10 9"/>
+      <path d="M426 498l-10 6M440 514l-8 9M572 486l11 4M566 506l10 8"/>
+    </g>
+    <path d="M0 568c80-22 124 40 204 28s126-74 196-38 150 62 240 10" stroke="#45596a" stroke-opacity=".16" stroke-width="2.2"/>
+    <path d="M0 576c80-22 124 40 204 28s126-74 196-38 150 62 240 10" stroke="#45596a" stroke-opacity=".08" stroke-width="1" stroke-dasharray="3 5"/>
+    <path d="M0 402c118-22 214 30 320 0s212-30 320 0" stroke="#79563c" stroke-opacity=".2" stroke-width="1.4" stroke-dasharray="1 7"/>
+    <path d="M300 0c-14 70 34 110 20 170s-60 90-44 150" stroke="#6d7657" stroke-opacity=".14" stroke-width="1.6"/>
+    <g stroke="#6d7657" stroke-opacity=".2" stroke-width="1.1">
+      <path d="M380 236l6-14 6 14M392 246l6-14 6 14M370 252l6-14 6 14M58 60l6-14 6 14M70 72l6-14 6 14M46 76l6-14 6 14"/>
+      <path d="M600 300l5-12 5 12M612 310l5-12 5 12M590 316l5-12 5 12"/>
+    </g>
+  </g>
+  <g fill="#79563c" fill-opacity=".18">
+    <circle cx="232" cy="404" r="2.2"/><circle cx="412" cy="380" r="2.2"/><circle cx="96" cy="420" r="1.8"/>
+    <circle cx="586" cy="410" r="1.8"/><circle cx="318" cy="160" r="1.6"/>
+  </g>
+</svg>

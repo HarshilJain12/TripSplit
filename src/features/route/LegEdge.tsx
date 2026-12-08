@@ -16,7 +16,8 @@ import { useCanvasActions } from './canvasActions'
 import type { PeopleSummary } from './participants'
 import type { SpendSummary } from '@/features/expenses/routeSpend'
 import { SpendBadge } from '@/features/expenses/SpendBadge'
-import { ModeIcon, VehicleGlyph } from './icons'
+import { ModeIcon } from './icons'
+import { VehicleArt, VehicleGlyphArt } from './journalArt'
 
 export type LegEdgeData = {
   leg: Leg
@@ -35,8 +36,10 @@ export type LegFlowEdge = Edge<LegEdgeData, 'leg'>
 
 type Layer = { stroke: string; width: number; dash?: string; cap?: 'round' | 'butt'; opacity?: number }
 
-const PAPER = '#F7F3E9'
-const SELECTED = '#2f4d42'
+/** Parchment: the gap between rails / road markings shows the page through. */
+const PAPER = '#ECDFC3'
+/** A selected route is re-inked in stamp red. */
+const SELECTED = '#8a4631'
 
 /**
  * Mode-specific line styling built from a few stacked SVG strokes on ONE path,
@@ -49,53 +52,53 @@ const SELECTED = '#2f4d42'
  *   unspecified         = thin neutral dashes + "choose" prompt
  */
 function layersFor(mode: TransportMode, selected: boolean): Layer[] {
-  const s = (c: string) => (selected ? SELECTED : c)
+  const s = (col: string) => (selected ? SELECTED : col)
   switch (mode) {
     case 'car':
       return [
-        { stroke: s('#8e918a'), width: 11 },
-        { stroke: PAPER, width: 1.6, dash: '9 7' },
+        { stroke: s('#8f8472'), width: 11, opacity: 0.9 },
+        { stroke: '#f3e9d2', width: 1.6, dash: '9 7' },
       ]
     case 'bus':
       return [
-        { stroke: s('#6f8578'), width: 12 },
-        { stroke: '#f0d48c', width: 1.8, dash: '12 6' },
+        { stroke: s('#6f7f86'), width: 12, opacity: 0.9 },
+        { stroke: '#e9cf8a', width: 1.8, dash: '12 6' },
       ]
     case 'bike':
       return [
-        { stroke: s('#a2a79f'), width: 6 },
-        { stroke: PAPER, width: 1, dash: '4 4' },
+        { stroke: s('#a2967f'), width: 6 },
+        { stroke: '#f3e9d2', width: 1, dash: '4 4' },
       ]
     case 'train':
       return [
-        { stroke: s('#8b7b60'), width: 14, dash: '2.5 6.5', opacity: 0.85 }, // sleepers
-        { stroke: s('#5b564a'), width: 6.5 }, // rails…
+        { stroke: s('#79563c'), width: 14, dash: '2.5 6.5', opacity: 0.75 }, // sleepers
+        { stroke: s('#4a3828'), width: 6.5 }, // rails…
         { stroke: PAPER, width: 3 }, // …with the gap between them
       ]
     case 'metro':
       return [
-        { stroke: s('#c49433'), width: 8, cap: 'round' },
-        { stroke: '#fff6e0', width: 2.4, cap: 'round' },
+        { stroke: s('#b89448'), width: 8, cap: 'round' },
+        { stroke: '#fbf3e0', width: 2.4, cap: 'round' },
       ]
     case 'flight':
-      return [{ stroke: s('#5d7486'), width: 2.4, dash: '10 7', cap: 'round' }]
+      return [{ stroke: s('#45596a'), width: 2.2, dash: '10 7', cap: 'round' }]
     case 'walk':
-      return [{ stroke: s('#5f8458'), width: 3.6, dash: '0.1 8', cap: 'round' }]
+      return [{ stroke: s('#6d7657'), width: 3.6, dash: '0.1 8', cap: 'round' }]
     default:
-      return [{ stroke: s('#a39e8c'), width: 2, dash: '6 5' }]
+      return [{ stroke: s('#8c7b62'), width: 2, dash: '6 5' }]
   }
 }
 
-/** Badge colours: the vehicle sits on a chip tinted like its track. */
+/** Label edge tint per mode (the sketch itself carries the colour). */
 const BADGE: Record<TransportMode, string> = {
-  car: 'border-[#8e918a] text-ink',
-  bus: 'border-[#6f8578] text-forest-deep',
-  bike: 'border-[#a2a79f] text-ink',
-  train: 'border-[#5b564a] text-ink',
-  metro: 'border-[#c49433] text-mustard-deep',
-  flight: 'border-slate text-slate-deep',
-  walk: 'border-[#5f8458] text-forest',
-  unspecified: 'border-dashed border-line-strong text-ink-muted',
+  car: 'border-[#8f8472]',
+  bus: 'border-[#6f7f86]',
+  bike: 'border-[#a2967f]',
+  train: 'border-[#4a3828]',
+  metro: 'border-[#b89448]',
+  flight: 'border-slate-deep',
+  walk: 'border-olive',
+  unspecified: 'border-dashed border-line-strong',
 }
 
 /** A gentle arch for flights (quadratic curve), with its true midpoint for the controls. */
@@ -126,6 +129,8 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
 
   const layers = layersFor(leg.mode, !!selected)
   const unspecified = leg.mode === 'unspecified'
+  // Inside a group the gap between cards is narrow: there the prompt shrinks to its icon (same name and tooltip).
+  const roomy = Math.hypot(targetX - sourceX, targetY - sourceY) > 140
   const pathId = `ts-leg-${leg.id}`
 
   return (
@@ -155,8 +160,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
             <animateMotion dur="4s" repeatCount="indefinite">
               <mpath href={`#${pathId}`} />
             </animateMotion>
-            <circle r={11} fill="#fffdf7" stroke={SELECTED} strokeWidth={1.5} />
-            <VehicleGlyph mode={leg.mode} color={SELECTED} />
+            <VehicleGlyphArt mode={leg.mode} />
           </g>
         </g>
       )}
@@ -166,7 +170,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
           type="button"
           onClick={() => onSelectLeg(leg.id)}
           aria-label={`Connection from ${fromName} to ${toName}: ${modeLabel(leg.mode)}. Open details`}
-          title={unspecified ? 'Choose how you travel' : modeLabel(leg.mode)}
+          title={unspecified ? 'Select transport' : modeLabel(leg.mode)}
           className="nodrag nopan group absolute flex min-h-11 min-w-11 items-center justify-center"
           style={{
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY - 36 * grow}px) scale(${grow})`,
@@ -174,19 +178,23 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
             zIndex: 1100,
           }}
         >
-          {unspecified && canEdit ? (
-            <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-line-strong bg-surface px-2 text-[0.6875rem] font-semibold text-ink-muted shadow-card group-hover:border-forest group-hover:text-forest">
-              <ModeIcon mode="unspecified" className="size-3.5" /> Choose mode
+          {unspecified && canEdit && roomy ? (
+            <span className="vehicle-label hand flex items-center gap-1 rounded-sm border-dashed px-1.5 py-0.5 text-[0.875rem] leading-[0.9] text-ink-muted group-hover:border-forest group-hover:text-forest">
+              <ModeIcon mode="unspecified" className="size-3.5 shrink-0" />
+              <span className="flex flex-col text-left">
+                <span>Select</span>
+                <span>transport</span>
+              </span>
             </span>
           ) : (
             <span
               className={
-                'flex size-8 items-center justify-center rounded-full border-2 bg-surface shadow-card group-hover:border-forest ' +
+                'vehicle-label flex h-8 w-12 items-center justify-center rounded-sm border-[1.5px] group-hover:border-forest ' +
                 BADGE[leg.mode] +
-                (selected ? ' ring-2 ring-forest/60' : '')
+                (selected ? ' outline-2 outline-offset-1 outline-terracotta' : '')
               }
             >
-              <ModeIcon mode={leg.mode} className="size-4" />
+              {unspecified ? <ModeIcon mode="unspecified" className="size-4 text-ink-muted" /> : <VehicleArt mode={leg.mode} />}
             </span>
           )}
         </button>
@@ -202,7 +210,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
           >
             <span
               className={
-                'flex items-center gap-1 whitespace-nowrap rounded-sm border bg-surface px-1.5 py-0.5 text-[0.6875rem] font-semibold shadow-card ' +
+                'vehicle-label flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[0.6875rem] font-semibold ' +
                 (warnings.length ? 'border-mustard text-mustard-deep' : 'border-line-strong text-slate-deep')
               }
             >
@@ -235,7 +243,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
             className="nodrag nopan group absolute flex size-11 items-center justify-center disabled:opacity-50"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px) scale(${grow})`, pointerEvents: 'all', zIndex: 1100 }}
           >
-            <span className="flex size-6 items-center justify-center rounded-full border border-forest/70 bg-surface text-forest shadow-card group-hover:bg-forest group-hover:text-paper">
+            <span className="flex size-6 items-center justify-center rounded-full border border-forest/70 bg-[#fbf5e7] text-forest shadow-card group-hover:bg-forest group-hover:text-paper">
               <Plus className="size-4" aria-hidden="true" />
             </span>
           </button>

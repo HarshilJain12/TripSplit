@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Background,
-  BackgroundVariant,
   MiniMap,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
   useViewport,
+  ViewportPortal,
   type EdgeTypes,
   type Node,
   type NodeTypes,
@@ -15,7 +14,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus } from 'lucide-react'
-import { boundsOf, computeLayout, GROUP_TOP, MAIN_Y, NODE_H, NODE_W, offsetFor, REGION_H, REGION_HEADER_H, type Point } from '@/domain/layout'
+import { boundsOf, computeLayout, GROUP_TOP, MAIN_Y, NODE_H, NODE_W, offsetFor, REGION_H, type Point } from '@/domain/layout'
 import { visibleLegs } from '@/domain/groupView'
 import type { RouteSection } from '@/domain/route'
 import {
@@ -38,13 +37,18 @@ import { useRoute } from './routeContext'
 import { useRoutePeople } from './participants'
 import { useRouteSpend } from '@/features/expenses/routeSpend'
 import { StopNode, type StopFlowNode } from './StopNode'
+import { CompassRose } from './journalArt'
+import { inferScene } from './journalScene'
 
 const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
 
 /** Day separators: the flag sits in the strip under the chapter title, the line runs to the bottom of the chapter. */
-const MARKER_TOP = REGION_HEADER_H - 26
+// Day labels sit high in the chapter (its title is drawn above the page), clear of Polaroids and group pages.
+const MARKER_TOP = 22
 const MARKER_H = REGION_H - 12 - MARKER_TOP
-const FLAG_H = 22
+const FLAG_H = 36
+/** Room above the chapters for their handwritten titles (drawn just above each chapter page). */
+const FIT_PADDING = { top: '72px', bottom: '5%', x: '5%' } as const
 const edgeTypes: EdgeTypes = { leg: LegEdge }
 
 export type Selection = { kind: 'stop' | 'leg' | 'group'; id: string } | null
@@ -103,6 +107,20 @@ function CanvasBody({
     [model, snapshot.layout, snapshot.group_layout, collapsed, breakIds],
   )
   const warnings = useMemo(() => timingWarnings(model, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
+  // Decoration only: a generic scene per group (from its name / stop kinds) and its number on the canvas.
+  const scenes = useMemo(() => {
+    const out = new Map<string, { scene: ReturnType<typeof inferScene>; index: number }>()
+    let index = 0
+    for (const item of model.items)
+      if (item.kind === 'group') out.set(item.group.id, { scene: inferScene(item.group.name, item.stops.map((s) => s.subtype), item.stops.map((s) => s.name)), index: ++index })
+    return out
+  }, [model])
+  // The map paper extends well past the journey so panning never reaches its edge.
+  const sheet = useMemo(() => {
+    const b = boundsOf(layout.regions)
+    if (!b) return null
+    return { x: b.x - 2400, y: b.y - 1600, width: b.width + 4800, height: b.height + 3200, compassX: b.x + 4, compassY: b.y + b.height + 18 }
+  }, [layout.regions])
   const rangeTexts = useMemo(() => {
     const out = new Map<string, string | null>()
     for (const [id, stops] of model.groupStops) out.set(id, groupDateSummary(stops, tz, trip.start_date))
@@ -170,7 +188,14 @@ function CanvasBody({
         position: overrides?.[item.group.id] ?? box.position,
         width: box.width,
         height: box.height,
-        data: { group: item.group, stopCount: item.stops.length, rangeText: rangeTexts.get(item.group.id) ?? null, spend: spend.get(item.group.id) ?? null },
+        data: {
+          group: item.group,
+          stopCount: item.stops.length,
+          rangeText: rangeTexts.get(item.group.id) ?? null,
+          spend: spend.get(item.group.id) ?? null,
+          scene: scenes.get(item.group.id)?.scene ?? 'journey',
+          index: scenes.get(item.group.id)?.index ?? 0,
+        },
         draggable: canEdit && !busy,
         selected: selection?.kind === 'group' && selection.id === item.group.id,
         connectable: false,
@@ -211,7 +236,7 @@ function CanvasBody({
       })
     }
     return out
-  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people, spend])
+  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people, spend, scenes])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
@@ -312,7 +337,7 @@ function CanvasBody({
 
   const jumpTo = (section: RouteSection) => {
     const r = layout.regions.find((x) => x.section === section)
-    if (r) void rf.fitBounds(boundsOf([r])!, { padding: '5%', duration: 400 })
+    if (r) void rf.fitBounds({ x: r.x, y: r.y - 72, width: r.width, height: r.height + 72 }, { padding: '5%', duration: 400 })
   }
   const jumpToGroup = (groupId: string) => {
     const box = layout.groups.get(groupId)
@@ -356,7 +381,7 @@ function CanvasBody({
       <svg width="0" height="0" className="absolute" aria-hidden="true">
         <defs>
           <marker id="ts-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-            <path d="M1,1 L9,5 L1,9" fill="none" stroke="#55625f" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1,1 L9,5 L1,9" fill="none" stroke="#4a3828" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
         </defs>
       </svg>
@@ -445,7 +470,7 @@ function CanvasBody({
             onEdgeClick={(_, edge) => onSelect({ kind: 'leg', id: edge.id })}
             onPaneClick={() => onSelect(null)}
             fitView
-            fitViewOptions={{ padding: '5%', maxZoom: 1, minZoom: 0.55 }}
+            fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1, minZoom: 0.55 }}
             minZoom={0.2}
             maxZoom={1.75}
             nodesConnectable={false}
@@ -455,20 +480,28 @@ function CanvasBody({
             multiSelectionKeyCode={null}
             zoomOnDoubleClick={false}
             aria-label="Trip canvas. Drag to pan, pinch or scroll to zoom."
-            className="bg-paper"
+            className="canvas-paper"
           >
-            <Background variant={BackgroundVariant.Dots} gap={14} size={1.1} color="#b4ad99" />
+            {/* Decorative map paper + compass: pans and zooms with the journey, never takes a click. */}
+            {sheet && (
+              <ViewportPortal>
+                <div aria-hidden="true" className="map-sheet" style={{ left: sheet.x, top: sheet.y, width: sheet.width, height: sheet.height }} />
+                <div aria-hidden="true" className="pointer-events-none absolute opacity-80" style={{ left: sheet.compassX, top: sheet.compassY }}>
+                  <CompassRose size={128} />
+                </div>
+              </ViewportPortal>
+            )}
             <MiniMap
               pannable
               zoomable
               position="bottom-right"
-              style={{ width: 150, height: 90, marginBottom: 60 }}
+              style={{ width: 150, height: 90, marginBottom: 60, background: '#f8efdc', border: '1px solid #b39b78' }}
               className="!hidden lg:!block"
               nodeColor={(n) =>
-                n.type === 'region' || n.type === 'dayMarker' ? 'transparent' : n.type === 'groupBox' ? 'rgba(185,111,80,0.18)' : n.type === 'groupCard' ? '#b96f50' : '#3E6255'
+                n.type === 'region' || n.type === 'dayMarker' ? 'transparent' : n.type === 'groupBox' ? 'rgba(164,92,67,0.16)' : n.type === 'groupCard' ? '#a45c43' : '#3f5568'
               }
               nodeStrokeWidth={0}
-              maskColor="rgba(247,243,233,0.7)"
+              maskColor="rgba(236,223,195,0.72)"
               ariaLabel="Overview of the whole journey"
             />
             <Panel position="bottom-left">
@@ -494,7 +527,7 @@ function CanvasBody({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void rf.fitView({ padding: '5%', maxZoom: 1, duration: 400 })}
+                  onClick={() => void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 400 })}
                   aria-label="Fit the whole journey"
                   title="Fit the whole journey"
                   className="inline-flex size-11 items-center justify-center border-l border-line text-forest hover:bg-forest/10"
@@ -522,7 +555,7 @@ function CanvasBody({
                     void route.autoArrange().then((r) => {
                       if (r.ok) {
                         setDrag(null)
-                        void rf.fitView({ padding: '5%', maxZoom: 1, duration: 400 })
+                        void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 400 })
                       } else onNotice(r.error)
                     })
                   }

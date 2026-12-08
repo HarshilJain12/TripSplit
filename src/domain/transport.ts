@@ -78,7 +78,7 @@ export function subtypeLabel(type: StopType, subtype: string | null): string | n
 }
 
 export const SECTION_LABEL = {
-  departure: { chapter: 'Chapter 01', title: 'Departure' },
-  exploration: { chapter: 'Chapter 02', title: 'Exploration' },
-  return: { chapter: 'Chapter 03', title: 'Return' },
+  departure: { chapter: 'Chapter I', title: 'Departure' },
+  exploration: { chapter: 'Chapter II', title: 'Exploration' },
+  return: { chapter: 'Chapter III', title: 'Return' },
 } as const

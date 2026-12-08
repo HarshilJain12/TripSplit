@@ -1,0 +1,235 @@
+/*
+ * V2 "authentic travel journal" surfaces. Decorative only: every rule here is
+ * paint (backgrounds, borders, shadows, pseudo-elements). No layout logic, no
+ * filters per node, no pointer events on decoration.
+ */
+@layer components {
+  /* ---- Paper -------------------------------------------------------------- */
+  .paper-grain {
+    background-color: var(--color-paper);
+    background-image:
+      url('../assets/journal/grain.svg'),
+      radial-gradient(ellipse at 12% 8%, rgb(255 248 230 / 0.55), transparent 55%),
+      radial-gradient(ellipse at 88% 92%, rgb(166 128 82 / 0.16), transparent 60%);
+  }
+
+  /* The canvas desk: parchment, grain, and gently darkened (aged) edges. */
+  .canvas-paper {
+    background-color: var(--color-paper);
+    background-image:
+      url('../assets/journal/grain.svg'),
+      radial-gradient(ellipse at 50% 45%, rgb(250 240 215 / 0.55), transparent 65%),
+      radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(150 112 70 / 0.18) 100%);
+    box-shadow: inset 0 0 120px rgb(121 86 60 / 0.3);
+  }
+
+  /* Map lines that pan/zoom with the canvas (drawn in the viewport portal). */
+  .map-sheet {
+    position: absolute;
+    pointer-events: none;
+    background-image: url('../assets/journal/map-tile.svg');
+    background-size: 640px 640px;
+  }
+  .react-flow__viewport-portal {
+    z-index: -2;
+    pointer-events: none;
+  }
+
+  /* A sheet of photo paper (panels, dialogs, cards). */
+  .journal-sheet {
+    background-color: var(--color-surface);
+    background-image: url('../assets/journal/grain.svg');
+    border: 1px solid var(--color-line-strong);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Faint ruled lines, like a notebook page. */
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 23px,
+      rgb(69 89 106 / 0.12) 23px,
+      rgb(69 89 106 / 0.12) 24px
+    );
+  }
+
+  /* ---- Type voices -------------------------------------------------------- */
+  .hand {
+    font-family: var(--font-hand);
+    font-weight: 700;
+    letter-spacing: 0.005em;
+  }
+  .typewriter {
+    font-family: var(--font-type);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+  }
+  /* "CHAPTER I" style eyebrow. */
+  .chapter {
+    font-family: var(--font-type);
+    color: var(--color-terracotta-deep);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* ---- Brass pin (pure CSS: a domed head + a short shadow) --------------- */
+  .brass-pin {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 34% 30%, #f6e5ad 0 12%, #c9a55a 38%, #8c7544 72%, #5c4a24 100%);
+    box-shadow:
+      0 0 0 0.5px rgb(60 44 20 / 0.6),
+      2px 3px 2px -1px rgb(58 40 24 / 0.45);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* ---- Polaroid ----------------------------------------------------------- */
+  .polaroid {
+    background-color: #fbf5e7;
+    background-image: url('../assets/journal/grain.svg');
+    border: 1px solid rgb(121 86 60 / 0.18);
+    box-shadow:
+      0 1px 1px rgb(74 56 40 / 0.18),
+      4px 10px 16px -8px rgb(58 40 24 / 0.55);
+  }
+  .polaroid-photo {
+    overflow: hidden;
+    background: #d8c7a4;
+    box-shadow: inset 0 0 0 1px rgb(74 56 40 / 0.22), inset 0 0 18px rgb(74 56 40 / 0.25);
+  }
+
+  /* ---- Stop ephemera ------------------------------------------------------ */
+  /* Transit: a ticket / boarding pass with a perforated stub on the right. */
+  .ticket {
+    background-color: #e7ebe6;
+    background-image: linear-gradient(to bottom, rgb(109 130 149 / 0.2) 0 18px, transparent 18px);
+  }
+  .ticket-perf {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 34px;
+    border-left: 1.5px dashed rgb(68 89 106 / 0.45);
+    pointer-events: none;
+  }
+  .ticket-perf::before,
+  .ticket-perf::after {
+    content: '';
+    position: absolute;
+    left: -6.5px;
+    width: 11px;
+    height: 11px;
+    border-radius: 9999px;
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1px rgb(68 89 106 / 0.35);
+  }
+  .ticket-perf::before {
+    top: -6px;
+  }
+  .ticket-perf::after {
+    bottom: -6px;
+  }
+
+  /* Accommodation: an ochre reservation slip / luggage tag. */
+  .slip {
+    background-color: #f5e6c4;
+    background-image: linear-gradient(to bottom, rgb(196 161 90 / 0.55) 0 5px, transparent 5px);
+  }
+  .tag-hole {
+    position: absolute;
+    left: 7px;
+    top: 11px;
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 1.5px rgb(140 117 68 / 0.7);
+    pointer-events: none;
+  }
+
+  /* Activity: a pinned memo note. */
+  .memo {
+    background-color: #fbf3e0;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 17px,
+      rgb(69 89 106 / 0.1) 17px,
+      rgb(69 89 106 / 0.1) 18px
+    );
+  }
+
+  /* Place (start / destination / return). */
+  .place-card {
+    background-color: #f6e7d9;
+  }
+
+  /* Shared paper card edge + shadow for all ephemera. */
+  .ephemera {
+    border: 1px solid rgb(121 86 60 / 0.28);
+    box-shadow:
+      0 1px 1px rgb(74 56 40 / 0.14),
+      3px 6px 10px -6px rgb(58 40 24 / 0.5);
+    transition: box-shadow 120ms ease;
+  }
+  .ephemera:hover {
+    box-shadow:
+      0 1px 1px rgb(74 56 40 / 0.16),
+      5px 10px 16px -8px rgb(58 40 24 / 0.6);
+  }
+
+  /* A small framed sketch ("mini photo") on a stop card. */
+  .mini-photo {
+    background: #efe3c8;
+    border: 2px solid #fffaf0;
+    box-shadow: 0 0 0 1px rgb(121 86 60 / 0.3), 1px 2px 3px rgb(58 40 24 / 0.3);
+  }
+
+  /* Rubber stamp: a status or category ink stamp. */
+  .ink-stamp {
+    font-family: var(--font-type);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    background: rgb(251 245 231 / 0.85);
+  }
+
+  /* Opened journal page (an expanded location group). */
+  .journal-page {
+    background-color: rgb(250 242 224 / 0.82);
+    background-image: url('../assets/journal/grain.svg');
+    border: 1px solid rgb(121 86 60 / 0.35);
+    box-shadow:
+      inset 14px 0 18px -14px rgb(121 86 60 / 0.35),
+      0 2px 2px rgb(74 56 40 / 0.12),
+      6px 14px 24px -14px rgb(58 40 24 / 0.5);
+  }
+  .journal-page::before {
+    /* Stitched binding down the left edge. */
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 10px;
+    bottom: 10px;
+    border-left: 1.5px dashed rgb(121 86 60 / 0.35);
+    pointer-events: none;
+  }
+
+  /* Vehicle on a connection: a small paper label with an ink sketch. */
+  .vehicle-label {
+    background: #fbf5e7;
+    border: 1px solid rgb(74 56 40 / 0.35);
+    box-shadow: 0 1px 1px rgb(74 56 40 / 0.16), 2px 4px 6px -3px rgb(58 40 24 / 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ephemera {
+    transition: none;
+  }
+}

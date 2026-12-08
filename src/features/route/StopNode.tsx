@@ -6,6 +6,7 @@ import { STATUS_LABEL } from '@/domain/timing'
 import { stopTypeLabel, subtypeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
 import { StopIcon } from './icons'
+import { tiltFor } from './journalScene'
 import { PeopleBadge } from './PeopleBadge'
 import type { PeopleSummary } from './participants'
 import type { SpendSummary } from '@/features/expenses/routeSpend'
@@ -28,12 +29,24 @@ export type StopFlowNode = Node<StopNodeData, 'stop'>
 
 const ANCHOR_LABEL = { origin: 'Start', destination: 'Main destination', return: 'Return' } as const
 
-/** Category accents: restrained colour + one small detail each (ticket stub, stay band, pin). */
-const CATEGORY: Record<StopType, { bar: string; chip: string; eyebrow: string }> = {
-  transit: { bar: 'border-l-slate', chip: 'bg-slate/15 text-slate-deep', eyebrow: 'text-slate-deep' },
-  accommodation: { bar: 'border-l-mustard', chip: 'bg-mustard/25 text-mustard-deep', eyebrow: 'text-mustard-deep' },
-  activity: { bar: 'border-l-forest', chip: 'bg-forest/10 text-forest', eyebrow: 'text-forest' },
-  location_group: { bar: 'border-l-terracotta', chip: 'bg-terracotta/15 text-terracotta-deep', eyebrow: 'text-terracotta-deep' },
+/**
+ * Each category is a different piece of travel ephemera:
+ *   transit        → a ticket / boarding pass (dusty blue, perforated stub)
+ *   accommodation  → an ochre reservation slip with a luggage-tag hole
+ *   activity       → a pinned memo note with a small framed sketch
+ *   place          → a postcard
+ */
+const CATEGORY: Record<StopType, { paper: string; eyebrow: string; chip: string }> = {
+  transit: { paper: 'ticket', eyebrow: 'text-slate-deep', chip: 'text-slate-deep' },
+  accommodation: { paper: 'slip', eyebrow: 'text-mustard-deep', chip: 'bg-mustard/30 text-mustard-deep' },
+  activity: { paper: 'memo', eyebrow: 'text-olive-deep', chip: 'mini-photo text-olive-deep' },
+  location_group: { paper: 'place-card', eyebrow: 'text-terracotta-deep', chip: 'border border-dotted border-terracotta/70 bg-surface text-terracotta-deep' },
+}
+
+const STATUS_STAMP: Record<string, string> = {
+  done: 'text-olive-deep',
+  in_progress: 'text-mustard-deep',
+  skipped: 'text-ink-muted',
 }
 
 const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1, minWidth: 0, minHeight: 0 }
@@ -43,84 +56,88 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
   const unscheduled = !stop.arrival_at && !stop.departure_at
   const second = [durationText, stop.schedule_tentative ? 'Tentative' : null].filter(Boolean).join(' · ')
   const { onSelectStop } = useCanvasActions()
-  const c = CATEGORY[stop.node_type]
-  const kind = subtypeLabel(stop.node_type, stop.subtype) ?? stopTypeLabel(stop.node_type)
+  const type = stop.node_type
+  const c = CATEGORY[type]
+  const kind = subtypeLabel(type, stop.subtype) ?? stopTypeLabel(type)
   const eyebrow = stop.anchor ? `${ANCHOR_LABEL[stop.anchor]} · ${kind}` : kind
+  const ticket = type === 'transit'
+  // Only memo notes hang a little crooked; the node box itself (and its handles) never rotates.
+  const tilt = type === 'activity' ? tiltFor(stop.id, 1.4) : 0
 
   return (
-    <div
-      className={
-        'relative flex size-full flex-col rounded-md border border-l-[3px] bg-surface py-2 pl-2.5 pr-2 ' +
-        'shadow-[2px_3px_0_#ddd3bb] transition-shadow hover:shadow-[3px_4px_0_#c6b998] ' +
-        c.bar +
-        (selected ? ' border-forest ring-2 ring-forest/50' : ' border-line-strong')
-      }
-      data-stop-id={stop.id}
-      data-category={stop.node_type}
-    >
+    <div className="relative size-full" data-stop-id={stop.id} data-category={type}>
       <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
       <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
+      <div
+        className={
+          `ephemera ${c.paper} absolute inset-0 flex flex-col rounded-sm py-2 ` +
+          (ticket ? 'pl-2.5 pr-[40px] ' : type === 'accommodation' ? 'pl-6 pr-2 ' : 'pl-2.5 pr-2 ') +
+          (selected ? 'outline-2 outline-offset-2 outline-forest' : '')
+        }
+        style={tilt ? { transform: `rotate(${tilt}deg)` } : undefined}
+      >
+        {/* Category details (decorative). */}
+        {ticket && <span aria-hidden="true" className="ticket-perf" />}
+        {type === 'accommodation' && <span aria-hidden="true" className="tag-hole" />}
+        {type === 'activity' && <span aria-hidden="true" className="brass-pin left-1/2 top-[-7px] -ml-[7px]" />}
 
-      {/* One small, category-specific journal detail. */}
-      {stop.node_type === 'transit' && (
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-9 top-1.5 border-l border-dashed border-slate/50" />
-      )}
-      {stop.node_type === 'accommodation' && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-tr-md bg-mustard/70" />
-      )}
-      {stop.node_type === 'activity' && (
-        <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full border-2 border-surface bg-terracotta shadow-sm" />
-      )}
-
-      <div className="flex min-h-0 items-start gap-2">
-        <span aria-hidden="true" className={'mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full ' + c.chip}>
-          <StopIcon type={stop.node_type} subtype={stop.subtype} className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1 pr-5">
-          <p className={'truncate text-[0.625rem] font-semibold uppercase tracking-[0.08em] ' + c.eyebrow}>{eyebrow}</p>
-          <p className="line-clamp-2 break-words text-[0.8125rem] font-bold leading-tight text-ink" title={stop.name}>
-            {stop.name}
-          </p>
+        <div className="flex min-h-0 items-start gap-2">
+          {!ticket && (
+            <span aria-hidden="true" className={'mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-sm ' + c.chip}>
+              <StopIcon type={type} subtype={stop.subtype} className="size-4" />
+            </span>
+          )}
+          <div className={'min-w-0 flex-1 ' + (ticket ? '' : 'pr-5')}>
+            <p className={'typewriter truncate text-[0.625rem] uppercase leading-tight ' + c.eyebrow}>{eyebrow}</p>
+            <p className="line-clamp-2 break-words font-serif text-[0.875rem] font-semibold leading-tight text-ink" title={stop.name}>
+              {stop.name}
+            </p>
+          </div>
         </div>
-      </div>
-      {/* Footer: planned timing (trip timezone), spend, participants. */}
-      <div className="mt-auto flex min-w-0 flex-col pl-0.5" data-slot="indicators" title={warnings.length ? warnings.join('\n') : timeText}>
-        <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug">
-          <span className={'min-w-0 flex-1 truncate ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</span>
-          {spend && <SpendBadge spend={spend} />}
-        </p>
-        {(second || warnings.length > 0 || people) && (
-          <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug text-ink-muted">
-            {warnings.length > 0 && (
-              <AlertTriangle className="size-3 shrink-0 text-mustard-deep" aria-label={`${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}`} />
-            )}
-            <span className={'min-w-0 flex-1 truncate ' + (stop.schedule_tentative ? 'italic' : '')}>{second || (warnings.length ? 'Check the schedule' : '')}</span>
-            {people && <PeopleBadge people={people} />}
+        {/* Footer: planned timing (trip timezone), spend, participants. */}
+        <div className="mt-auto flex min-w-0 flex-col" data-slot="indicators" title={warnings.length ? warnings.join('\n') : timeText}>
+          <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug">
+            <span className={'min-w-0 flex-1 truncate ' + (unscheduled ? 'italic text-ink-muted/80' : 'font-semibold text-ink')}>{timeText}</span>
+            {spend && <SpendBadge spend={spend} />}
           </p>
+          {(second || warnings.length > 0 || people) && (
+            <p className="flex min-w-0 items-center gap-1 text-[0.6875rem] leading-snug text-ink-muted">
+              {warnings.length > 0 && (
+                <AlertTriangle className="size-3 shrink-0 text-mustard-deep" aria-label={`${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}`} />
+              )}
+              <span className={'min-w-0 flex-1 truncate ' + (stop.schedule_tentative ? 'italic' : '')}>{second || (warnings.length ? 'Check the schedule' : '')}</span>
+              {people && <PeopleBadge people={people} />}
+            </p>
+          )}
+        </div>
+
+        {/* Ticket stub: the vehicle/station mark, like a printed pass. */}
+        {ticket && (
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-0 flex w-[34px] justify-center text-slate-deep/80">
+            <StopIcon type={type} subtype={stop.subtype} className="size-5" />
+          </span>
         )}
-      </div>
-      {stop.status !== 'planned' && (
-        <span
+        {stop.status !== 'planned' && (
+          <span className={'ink-stamp absolute -top-2.5 right-9 rotate-[-5deg] px-1 text-[0.5625rem] font-bold leading-tight ' + (STATUS_STAMP[stop.status] ?? 'text-ink')}>
+            {STATUS_LABEL[stop.status]}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelectStop(stop.id)
+          }}
+          aria-label={`Open details for ${stop.name}`}
+          title="Details and actions"
           className={
-            'absolute -right-1.5 -top-2 rounded-sm px-1.5 text-[0.625rem] font-bold uppercase tracking-wide ' +
-            (stop.status === 'done' ? 'bg-forest text-paper' : stop.status === 'in_progress' ? 'bg-mustard text-ink' : 'bg-line-strong text-ink')
+            'nodrag absolute top-0 inline-flex size-8 items-center justify-center rounded-sm text-ink-muted hover:bg-forest/10 hover:text-forest ' +
+            (ticket ? 'right-0.5' : 'right-0')
           }
         >
-          {STATUS_LABEL[stop.status]}
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          onSelectStop(stop.id)
-        }}
-        aria-label={`Open details for ${stop.name}`}
-        title="Details and actions"
-        className="nodrag absolute right-0 top-0 inline-flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-forest/10 hover:text-forest"
-      >
-        <MoreHorizontal className="size-4" aria-hidden="true" />
-      </button>
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }

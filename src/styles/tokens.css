@@ -1,58 +1,68 @@
 /*
- * TripSplit design tokens (V1 "travel journal" identity: ~70% usable app,
- * ~30% journal personality). Tailwind v4 turns every --color-*, --font-*,
- * --radius-*, --shadow-* below into both CSS variables and utilities
- * (bg-paper, text-ink-muted, rounded-md, shadow-card, ...).
+ * TripSplit design tokens — V2 "authentic travel journal" (~40% app / ~60% journal).
+ * Tailwind v4 turns every --color-*, --font-*, --radius-*, --shadow-* below into
+ * both CSS variables and utilities (bg-paper, text-ink-muted, rounded-md, shadow-card…).
  *
- * Contrast notes (against paper #F7F3E9):
- *   ink #303C3A ............ ~10:1   body text
- *   ink-muted #55625F ...... ~5.4:1  secondary text
- *   forest #3E6255 ......... ~6:1    links, primary buttons (paper text on it ~6:1)
- *   terracotta-deep #9A5538  ~5:1    small accent text
- *   terracotta #B96F50 ..... ~3.5:1  decorative / large text / borders only
- *   mustard #D4AD68 ........ decorative only; put charcoal text on it
+ * Token NAMES are kept from V1 so every screen restyles without code changes:
+ *   forest      = route ink (dusty navy)   — primary actions, links
+ *   terracotta  = passport-stamp red        — accents, stamps
+ *   mustard     = antique brass             — highlights, pins
+ *   slate       = faded blue (transit)      olive = faded green
+ *
+ * Contrast (against parchment paper #ECDFC3 / photo paper #F8EFDC):
+ *   ink #4A3828 ............ ~8.3:1 / ~9.5:1  body text
+ *   ink-muted #6B5640 ...... ~4.9:1 / ~5.6:1  secondary text
+ *   forest #3F5568 ......... ~6.3:1 / ~7.2:1  links; photo-paper text on it ~7:1
+ *   terracotta-deep #8A4631  ~5.4:1 / ~6.2:1  small accent text
+ *   terracotta #A45C43 ..... ~4.1:1           large text / stamps / borders only
+ *   mustard-deep #6E5520 ... ~5.6:1           brass as text
  */
 @theme {
   /* --- Surfaces --------------------------------------------------------- */
-  --color-paper: #f7f3e9;          /* page background (warm paper) */
-  --color-paper-deep: #ede6d3;     /* subtle panels, hover on paper */
-  --color-surface: #fffdf7;        /* cards, inputs */
-  --color-line: #ddd3bb;           /* borders, dividers */
-  --color-line-strong: #c6b998;
+  --color-paper: #ecdfc3;          /* aged parchment (page) */
+  --color-paper-deep: #e2d0aa;     /* older paper, hover, wells */
+  --color-surface: #f8efdc;        /* photograph paper: cards, inputs */
+  --color-line: #d6c39e;           /* pencil rules */
+  --color-line-strong: #b39b78;    /* faded sand: borders */
 
   /* --- Brand accents ---------------------------------------------------- */
-  --color-forest: #3e6255;         /* primary */
-  --color-forest-deep: #2f4d42;    /* primary hover/active */
-  --color-terracotta: #b96f50;     /* secondary accent (decorative) */
-  --color-terracotta-deep: #9a5538;/* secondary accent as readable text */
-  --color-mustard: #d4ad68;        /* highlight (decorative) */
-  /* Phase 4 category accents (stop cards, connectors). Decorative unless "-deep". */
-  --color-slate: #6c8291;          /* transit (decorative) */
-  --color-slate-deep: #44596a;     /* transit as readable text (~6:1 on paper) */
-  --color-mustard-deep: #7d5f1e;   /* accommodation as readable text (~5.3:1 on paper) */
+  --color-forest: #3f5568;         /* route ink (primary) */
+  --color-forest-deep: #2e3f4f;
+  --color-terracotta: #a45c43;     /* passport-stamp red */
+  --color-terracotta-deep: #8a4631;
+  --color-mustard: #c4a15a;        /* antique brass highlight (decorative) */
+  --color-mustard-deep: #6e5520;
+  --color-slate: #6d8295;          /* dusty blue (transit) */
+  --color-slate-deep: #44596a;
+  --color-olive: #6d7657;          /* faded green */
+  --color-olive-deep: #4f5740;
+  --color-leather: #79563c;
+  --color-brass: #8c7544;
 
   /* --- Text ------------------------------------------------------------- */
-  --color-ink: #303c3a;            /* charcoal */
-  --color-ink-muted: #55625f;
+  --color-ink: #4a3828;            /* vintage ink */
+  --color-ink-muted: #6b5640;
 
   /* --- State colours ---------------------------------------------------- */
-  --color-danger: #a63d2f;
-  --color-danger-soft: #f8e3dd;
-  --color-success-soft: #e1ece5;
-  --color-info-soft: #f3e8c9;
+  --color-danger: #9b3a2a;
+  --color-danger-soft: #f2dccd;
+  --color-success-soft: #e3e2c8;
+  --color-info-soft: #efe0b8;
 
   /* --- Typography ------------------------------------------------------- */
-  --font-serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;   /* editorial headings */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; /* UI, money */
+  --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;           /* captions, dates, notes */
+  --font-type: 'Special Elite', 'Courier New', ui-monospace, monospace;     /* stamps, tickets, eyebrows */
 
-  /* --- Shape: restrained radii, not "rounded everything" ---------------- */
-  --radius-sm: 3px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  /* --- Shape: paper has corners, not pills ----------------------------- */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 5px;
 
-  /* --- Elevation: paper-on-desk, very light ----------------------------- */
-  --shadow-card: 0 1px 0 rgb(48 60 58 / 0.06), 0 2px 10px -4px rgb(48 60 58 / 0.18);
-  --shadow-pop: 0 2px 0 rgb(48 60 58 / 0.05), 0 12px 28px -12px rgb(48 60 58 / 0.3);
+  /* --- Elevation: paper lying on paper ---------------------------------- */
+  --shadow-card: 0 1px 1px rgb(74 56 40 / 0.16), 0 6px 14px -8px rgb(74 56 40 / 0.45);
+  --shadow-pop: 0 2px 2px rgb(74 56 40 / 0.12), 0 16px 32px -14px rgb(58 40 24 / 0.55);
 }
 
 /* Component state tokens (plain CSS variables, usable anywhere) */

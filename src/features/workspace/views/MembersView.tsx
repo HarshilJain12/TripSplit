@@ -56,20 +56,20 @@ function MemberCard({
   const p = PRESENCE[presence]
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-card sm:flex-row sm:items-start">
+    <li className="journal-sheet relative flex flex-col gap-3 rounded-sm p-4 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <span
           aria-hidden="true"
           className={
-            'flex size-11 shrink-0 items-center justify-center rounded-full font-serif text-base font-semibold ' +
-            (presence === 'travelling' ? 'bg-forest text-paper' : 'bg-forest/10 text-forest')
+            'mini-photo hand flex size-14 shrink-0 items-center justify-center rounded-[2px] text-[1.6rem] leading-none ' +
+            (presence === 'travelling' ? 'text-forest' : 'text-ink-muted')
           }
         >
           {initialsOf(member.displayName)}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="break-words font-semibold">{member.displayName}</p>
+            <p className="break-words font-serif text-lg font-semibold">{member.displayName}</p>
             {isMe && <span className="text-sm text-ink-muted">(you)</span>}
             <TicketLabel>{member.role === 'admin' ? 'Admin' : 'Member'}</TicketLabel>
             <span className={'rounded-sm border px-1.5 py-0.5 text-xs font-semibold ' + p.className}>{p.label}</span>
@@ -77,11 +77,11 @@ function MemberCard({
           </div>
           <dl className="mt-1.5 grid gap-x-6 gap-y-1 text-sm text-ink-muted sm:grid-cols-2">
             <div>
-              <dt className="font-medium text-ink">Joined the workspace</dt>
+              <dt className="typewriter text-[0.6875rem] uppercase text-ink">Joined the workspace</dt>
               <dd>{formatInstantDate(member.joined_at)}</dd>
             </div>
             <div>
-              <dt className="font-medium text-ink">Travels with the group</dt>
+              <dt className="typewriter text-[0.6875rem] uppercase text-ink">Travels with the group</dt>
               <dd>
                 From {when(member.participates_from)}
                 {joinAt ? ` at ${joinAt}` : ''}
@@ -179,6 +179,7 @@ export default function MembersView() {
   return (
     <ViewFrame
       chapter="Fellow travellers"
+      aside="the travelling party"
       title={`Members (${summary.total})`}
       intro="Everyone in this trip’s workspace. Joining the planning workspace isn’t the same as travelling: each person’s time with the group is tracked separately and decides who is included by default."
     >
