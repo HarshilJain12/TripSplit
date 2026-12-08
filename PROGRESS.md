@@ -1,11 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~11:10 IST by Claude Code (end of Phase 8, committed locally; NOT pushed yet — awaiting owner OK)._
+_Last updated: 2026-12-08 ~11:20 IST by Claude Code (end of Phase 8, pushed and deployed)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
-- **Phase 8 (trip report, settlement, close/reopen) is implemented and verified** locally (typecheck, lint, **351 tests**, build) **and against the hosted Supabase project** (migration **0010 applied by the owner**, `verify_security.sql` incl. new checks 105–114b passed (owner-run); **20/20 live API checks** incl. **6 rounds of a close racing a concurrent expense**; two-session browser run; 320 / 390 px). See §4f and §7f. **Committed locally, not pushed** (pushing deploys it; waiting for the owner's OK).
+- **Phase 8 (trip report, settlement, close/reopen) is implemented and verified** locally (typecheck, lint, **351 tests**, build) **and against the hosted Supabase project** (migration **0010 applied by the owner**, `verify_security.sql` incl. new checks 105–114b passed (owner-run); **20/20 live API checks** incl. **6 rounds of a close racing a concurrent expense**; two-session browser run; 320 / 390 px). See §4f and §7f. **Pushed (`4aa6b56`, owner-approved) and live on Vercel** since 2026-12-08 ~11:15 IST: the deployed bundles have the same content hashes as the verified local build (`index-N1Y2ZkwN.js`, `App-CiHNhiDq.js`), and the live Analysis page of the demo trip loads signed in as the admin with the final figures (₹12,600, 84 % used, 3 payments / ₹4,900, Reopen offered).
 - ⚠️ **Limitation found while writing the cleanup SQL:** once a trip is completed, its expenses cannot be hard-deleted (the 0010 guard also fires on the cascaded allocation deletes), so the test-data cleanup must reopen test trips first (§6 SQL updated). No app feature deletes trips. A follow-up migration could drop DELETE from that trigger (§10).
 
 ### What works in Phase 8 (verified — see §7f)
@@ -113,7 +113,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
 | 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; pushed `428f6c8` + deployed 2026-12-08) |
 | 7 Expense engine & estimates | ✅ done (hosted-verified incl. fix 0009; pushed `eb4b50e` + deployed 2026-12-08) |
-| 8 Balances, close, analysis, settlement, recap | ✅ done (hosted-verified incl. migration 0010; committed locally, **not pushed yet**) |
+| 8 Balances, close, analysis, settlement, recap | ✅ done (hosted-verified incl. migration 0010; pushed `4aa6b56` + deployed 2026-12-08) |
 | 9 Responsive & journal styling polish | ⏳ |
 | 10 Edge-case testing, demo, deploy, README, submission | ⏳ |
 | 11 Stable V1 backup (`v1.0.0`) | ⏳ |
@@ -505,7 +505,7 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | **Rajasthan demo (hosted)** | ✅ budget set to ₹15,000 → report: total ₹12,600 (Stay 9,000 / Food 2,400 / Transport 1,200 = 71.4 / 19.0 / 9.5 %), remaining ₹2,400, 84 % used; Aman +4,900, Riya −1,700, Karan −2,900, Neha −300; plan Riya → Aman 1,700, Karan → Aman 2,900, Neha → Aman 300 ("computed exactly"); estimate Stays ₹15,000 vs ₹9,000 linked. **Closed through the UI** by Aman (the dialog showed the same summary) → "Final report — closed on 8 Dec · 10:50 AM by Aman (demo)". |
 | **Browser, two sessions** (Aman admin `localhost`, Riya member `[::1]`) | ✅ Riya's open report switched to **Final live** (realtime on `trips`), "You pay ₹1,700.00 in total"; after a full reload Aman's trip is still COMPLETED, no Add-expense button anywhere. |
 | 320 / 390 px | ✅ after one fix found here (grid items in the 2-column chart row lacked `min-w-0`; the category card overflowed by 40 px at 320): no element wider than the viewport; the doughnut stacks above its table; day bars scroll horizontally inside their card. |
-| Not verified | ⚠️ the "ledger changed" message in the browser (API-verified only); real phone; screen reader on the chart tables; other browsers; the deployed site (not pushed yet) |
+| Not verified | ⚠️ the "ledger changed" message in the browser (API-verified only); real phone; screen reader on the chart tables; other browsers; Close / Reopen clicked on the live URL (only the closed demo report was checked there) |
 
 ## 8. Known bugs / limitations / mocks
 
@@ -562,7 +562,7 @@ Ready. All P0 money features exist end to end (ledger → balances → settlemen
 
 ## 10. Recommended next steps
 
-1. Owner: OK the Phase 8 push (deploys to Vercel); then smoke-test the Analysis view and Close / Reopen on the live site with your own trip.
+1. Owner: smoke-test the Analysis view and Close / Reopen on the live site with your own trip (Phase 8 is deployed; the agent checked the closed demo report there).
 2. Optional small migration 0011: drop DELETE from the allocation guard trigger so completed trips can be deleted without reopening (see §8).
 3. Owner: run the cleanup SQL (§6, now reopening completed test trips first) before the demo/submission.
 4. Phase 9 (responsive & styling polish) — only when the owner starts it. Feature freeze 14:00 IST.
@@ -594,3 +594,4 @@ Ready. All P0 money features exist end to end (ledger → balances → settlemen
 | 2026-12-08 ~10:40 | Phase 8 domain (settlement, report), migration 0010 and UI done; 351 tests |
 | 2026-12-08 ~10:45 | Owner applied 0010 + verify_security (passed) |
 | 2026-12-08 ~11:00 | Phase 8 hosted-verified (20 live checks incl. 6 race rounds, Rajasthan demo closed via the UI, two sessions, 320 / 390 px); committed locally |
+| 2026-12-08 ~11:15 | Phase 8 pushed (4aa6b56); Vercel redeployed — bundle hashes match the verified build, live Analysis page checked signed in |
