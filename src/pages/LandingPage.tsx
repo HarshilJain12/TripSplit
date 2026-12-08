@@ -75,12 +75,12 @@ export default function LandingPage() {
         {/* A real screenshot of the trip canvas (the demo trip), pinned into the journal. */}
         <figure className="mx-auto max-w-5xl px-4 pb-12 sm:px-6 sm:pb-16">
           <div className="polaroid relative rotate-[-0.6deg] p-2 sm:p-3">
-            <span className="brass-pin left-6 top-[-6px]" aria-hidden="true" />
-            <span className="brass-pin right-6 top-[-6px]" aria-hidden="true" />
+            <span className="nail nail-lg left-6 top-[-8px]" aria-hidden="true" />
+            <span className="nail nail-lg right-6 top-[-8px]" aria-hidden="true" />
             <img
               src={heroCanvas}
               width={1280}
-              height={378}
+              height={393}
               alt="The TripSplit canvas for the sample trip: pinned photo cards for Delhi and a Lahaul day trip, ticket and hotel cards, and illustrated car, scooter and bus routes between them, grouped into the chapters Exploration and Return."
               className="block h-auto w-full"
             />
@@ -97,7 +97,7 @@ export default function LandingPage() {
         <ol className="mt-10 grid gap-6 sm:grid-cols-3">
           {chapters.map((c, i) => (
             <li key={c.no} className="memo ephemera relative rounded-sm px-5 pb-5 pt-6" style={{ transform: `rotate(${[-0.8, 0.5, -0.4][i]}deg)` }}>
-              <span className="brass-pin left-1/2 top-[-7px] -ml-[7px]" aria-hidden="true" />
+              <span className="nail left-1/2 top-[-7px] -ml-[7px]" aria-hidden="true" />
               <p className="chapter text-[0.8125rem]">Chapter {c.no}</p>
               <h3 className="mt-1 text-2xl">{c.title}</h3>
               <p className="hand text-[1.3rem] font-medium leading-tight text-terracotta-deep">{c.note}</p>

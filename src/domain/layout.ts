@@ -34,8 +34,8 @@ export const MAIN_Y = GROUP_TOP + GROUP_HEADER_H
 const ROW_GAP = 56
 export const ROW1_Y = MAIN_Y + NODE_H + ROW_GAP
 export const REGION_H = ROW1_Y + NODE_H + 20 + 28
-export const CARD_W = 184
-export const CARD_H = 212
+export const CARD_W = 196
+export const CARD_H = 228
 /** Extra space where a new calendar day starts, to hold the day separator. */
 export const DAY_GAP = 40
 const CARD_Y = MAIN_Y + NODE_H / 2 - CARD_H / 2

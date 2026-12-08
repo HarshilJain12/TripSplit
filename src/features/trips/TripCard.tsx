@@ -23,7 +23,7 @@ export function TripCard({ trip }: { trip: TripListItem }) {
         className="polaroid relative flex h-full flex-col rounded-[2px] p-3 transition-shadow focus-within:shadow-pop hover:shadow-pop sm:flex-row sm:gap-4"
         style={{ transform: `rotate(${tilt}deg)` }}
       >
-        <span className="brass-pin left-1/2 top-[-6px] -ml-[7px]" aria-hidden="true" />
+        <span className="nail left-1/2 top-[-6px] -ml-[7px]" aria-hidden="true" />
         <div className="polaroid-photo h-28 shrink-0 sm:h-auto sm:w-40">
           <SceneArt scene={inferScene(trip.destination_label, [])} className="size-full" />
         </div>

@@ -45,7 +45,7 @@ function GroupContainerView({ data, selected }: NodeProps<GroupFlowNode>) {
     >
       {/* The header is the drag handle: dragging it moves the whole group; the body stays pannable. */}
       <div className="group-drag-handle relative flex h-12 cursor-grab items-center gap-2 border-b border-dashed border-leather/30 pl-5 pr-1 active:cursor-grabbing">
-        <span className="brass-pin left-[18px] top-[-6px]" aria-hidden="true" />
+        <span className="nail left-[18px] top-[-6px]" aria-hidden="true" />
         <div className="min-w-0 flex-1 pt-0.5">
           <p className="hand truncate text-[1.5rem] leading-none text-ink" title={group.name}>
             {data.index > 0 && <span className="text-terracotta-deep">{data.index}. </span>}
@@ -83,11 +83,12 @@ function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
       <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
       <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
       <div
-        className={'polaroid absolute inset-0 flex flex-col px-2 pb-1 pt-2 ' + (selected ? 'outline-2 outline-offset-2 outline-terracotta' : '')}
+        className={'polaroid polaroid-print absolute inset-0 flex flex-col px-2.5 pb-1 pt-2.5 ' + (selected ? 'outline-2 outline-offset-2 outline-terracotta' : '')}
         style={{ transform: `rotate(${tilt}deg)` }}
       >
-        <span className="brass-pin left-1/2 top-[-7px] -ml-[7px]" aria-hidden="true" />
-        <div className="polaroid-photo relative h-[106px] shrink-0">
+        {/* The nail goes through the top border, just above the print, like a photo pinned to a map. */}
+        <span className="nail nail-lg left-1/2 top-[-4px] -ml-[11px]" aria-hidden="true" />
+        <div className="polaroid-photo relative h-[124px] shrink-0">
           <SceneArt scene={data.scene} className="size-full" />
           <span
             aria-hidden="true"
@@ -95,16 +96,15 @@ function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
           >
             {data.stopCount} {data.stopCount === 1 ? 'stop' : 'stops'}
           </span>
+          {data.spend && <SpendBadge spend={data.spend} className="absolute left-1.5 top-1.5 rounded-sm bg-surface/90 text-[0.6875rem]" />}
         </div>
-        <p className="hand mt-1 truncate text-[1.4rem] leading-[1.1] text-ink" title={group.name}>
-          {data.index > 0 && <span className="text-terracotta-deep">{data.index}. </span>}
+        {/* Caption written on the bottom margin: "2. Lahaul day trip / 6 Dec · Day 5". */}
+        <p className="hand mt-1.5 truncate text-center text-[1.45rem] leading-[1.05] text-ink" title={group.name}>
+          {data.index > 0 && <span>{data.index}. </span>}
           {group.name}
         </p>
-        <p className="flex min-w-0 items-center gap-1.5 text-[0.6875rem] leading-tight">
-          <span className={'hand min-w-0 flex-1 truncate text-[1rem] font-medium ' + (data.rangeText ? 'text-ink-muted' : 'italic text-ink-muted/80')}>
-            {data.rangeText ?? 'Dates to be planned'}
-          </span>
-          {data.spend && <SpendBadge spend={data.spend} />}
+        <p className={'hand truncate text-center text-[1.1rem] font-medium leading-tight ' + (data.rangeText ? 'text-ink-muted' : 'italic text-ink-muted/80')}>
+          {data.rangeText ?? 'Dates to be planned'}
         </p>
         <div className="mt-auto flex items-center gap-1">
           <button
