@@ -421,7 +421,7 @@ describe('concurrency, layout and security', () => {
   it('completed trips freeze group edits', async () => {
     const { trip, rev, groupId } = await delhiTrip()
     await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [trip]))
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [trip]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [trip]))
     await expect(rpc(ALICE, 'public.ungroup($1, $2, $3)', [trip, rev, groupId])).rejects.toThrow(/trip_completed/)
     const upd = await as(BOB, () => db.query("update public.location_groups set name = 'Frozen' where id = $1", [groupId]))
     expect(upd.affectedRows).toBe(0)

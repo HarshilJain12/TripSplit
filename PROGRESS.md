@@ -1,9 +1,19 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~03:45 IST by Claude Code (end of Phase 7, pushed and deployed)._
+_Last updated: 2026-12-08 ~11:10 IST by Claude Code (end of Phase 8, committed locally; NOT pushed yet — awaiting owner OK)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
+
+- **Phase 8 (trip report, settlement, close/reopen) is implemented and verified** locally (typecheck, lint, **351 tests**, build) **and against the hosted Supabase project** (migration **0010 applied by the owner**, `verify_security.sql` incl. new checks 105–114b passed (owner-run); **20/20 live API checks** incl. **6 rounds of a close racing a concurrent expense**; two-session browser run; 320 / 390 px). See §4f and §7f. **Committed locally, not pushed** (pushing deploys it; waiting for the owner's OK).
+- ⚠️ **Limitation found while writing the cleanup SQL:** once a trip is completed, its expenses cannot be hard-deleted (the 0010 guard also fires on the cascaded allocation deletes), so the test-data cleanup must reopen test trips first (§6 SQL updated). No app feature deletes trips. A follow-up migration could drop DELETE from that trigger (§10).
+
+### What works in Phase 8 (verified — see §7f)
+- **Trip report (Analysis view)** for every member, live while the trip is open ("Preliminary report") and frozen once closed ("Final report — closed on … by …"): financial overview (total, budget, remaining / over, % used with a bar), **Settle up**, **Paid vs share** per member (bars + exact figures), **By category** (SVG doughnut + table with amounts and shares), **Day by day** (bars by the day each expense was *paid*, trip time zone, with "Before the trip" / "After" buckets and an expandable table with running totals), **Estimated vs actual** (per scope: journeys / stays / places — estimates only against expenses linked to the same items; items with no expense are counted, not treated as ₹0), **Travel recap** (planned days, days from start to close, stops done / skipped, activities, groups, planned transport modes incl. "Not decided") and **The journey** (chapters → stops / collapsed groups with the onward mode).
+- **Settlement:** deterministic, integer-only. **Exact minimum number of payments** (bitmask DP over zero-sum subsets) for up to **16 people with a non-zero balance**; above that a **deterministic largest-first plan labelled "Simplified"** that still settles everyone exactly. Ties by `(joined_at, id)`. "Everyone / Mine" toggle, "You pay / receive … in total", an all-settled state. Rajasthan demo: Riya → Aman ₹1,700, Karan → Aman ₹2,900, Neha → Aman ₹300 (3 payments, ₹4,900).
+- **Close trip (admin only)** from the report or the Trip status card (Members / Settings): a confirmation with the final total, expense count and the payment list. The database closes **only if the ledger still matches what the admin saw** (fingerprint); otherwise "Someone added, edited or deleted an expense while you were reviewing…" and the summary reloads. After closing: expenses, budget, itinerary, participation and joins are refused **by the database**; everyone's view switches to "Final" live.
+- **Reopen trip (admin only)** with a confirmation; the report becomes preliminary again and edits work.
+- **Not built (P2, by decision):** mark-as-paid / recorded settlement payments, a node-and-arrow settlement diagram (the plan is shown as payment cards). No fake buttons.
 
 - **Phase 7 (expense engine, contextual expenses, estimates) is implemented and verified** locally (typecheck, lint, **308 tests**, build) **and against the hosted Supabase project** (migrations **0008 and 0009 applied by the owner**, `verify_security.sql` passed after each (owner-run); **20/20 live API checks** incl. true parallel edits/creates; two-session browser run; 390 px mobile). See §4e and §7e. **Pushed (`eb4b50e`, owner-approved) and live on Vercel** since 2026-12-08 ~03:40 IST: the deployed bundles have the same content hashes as the verified local build (`index-CHoVBQxZ.js`, `App-CfzNCrhB.js`), and the live Expenses page of the demo trip loads signed in with the exact demo balances.
 - ⚠️ **Bug found and fixed during hosted verification:** with 0008 alone, **every expense save failed on the hosted DB** ("permission denied for function expense_assert_balanced"). The allocation-sum constraint trigger is deferred, so it fires at COMMIT, after the RPC's SECURITY DEFINER scope, as the `authenticated` role. Fix = migration **0009** (the trigger functions + helper run as their owner). Neither the PGlite suite nor `verify_security.sql` (which rolls back, so deferred triggers never fire) could catch it; CHECK 104 + a DB test now pin the fix structurally. Nothing was deployed with the bug (Phase 7 code was never pushed before 0009).
@@ -86,7 +96,8 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 - Screen-reader and full keyboard-only walkthrough (labels, `aria-*`, focus order, 44 px targets, Esc-to-close and focus-into-dialog were checked).
 - Deployed to Vercel (see §1); clipboard copy and real-device touch on the live URL still untested.
 - Invitation **expiry** does not exist (codes are static; replace/disable is the revocation). `join_trip` still has no attempt throttling.
-- Estimated-vs-actual money, expenses, balances, settlement, route data, drag/drop: all later phases by design.
+- Phase 8: the **"ledger changed while reviewing"** path of the Close dialog was verified at the database/API level (hosted check 4a) but **not clicked through in the browser**. The race itself was exercised 6× against the hosted API (§7f), not from two browsers.
+- Phase 8 charts were checked visually at 1280 / 390 / 320 px in the app's Chromium only; no screen-reader pass of the chart tables.
 
 ## 2. Phase checklist
 
@@ -102,7 +113,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | 5 Details panel, timing, day partitions | ✅ done (hosted-verified; pushed and deployed 2026-12-08) |
 | 6 Collaboration, roles, participation | ✅ done (hosted-verified incl. hotfix 0007; pushed `428f6c8` + deployed 2026-12-08) |
 | 7 Expense engine & estimates | ✅ done (hosted-verified incl. fix 0009; pushed `eb4b50e` + deployed 2026-12-08) |
-| 8 Balances, close, analysis, settlement, recap | ⏳ |
+| 8 Balances, close, analysis, settlement, recap | ✅ done (hosted-verified incl. migration 0010; committed locally, **not pushed yet**) |
 | 9 Responsive & journal styling polish | ⏳ |
 | 10 Edge-case testing, demo, deploy, README, submission | ⏳ |
 | 11 Stable V1 backup (`v1.0.0`) | ⏳ |
@@ -115,7 +126,7 @@ Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freez
 | Node 26.14 / npm 11 / Git 2.56 | ✅ installed | — |
 | Repo-local git identity | ✅ `Harshil Jain <harshiljain2607@gmail.com>` | — |
 | GitHub remote + login | ✅ Phase 1 pushed | OK the Phase 2 push; make repo **public** before submission |
-| Supabase project | ✅ migrations **0001–0009 applied** (0008 + 0009 on 2026-12-08 ~02:50 / ~03:00 IST); `verify_security.sql` (checks 1–104) passed after 0009 (owner-run); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
+| Supabase project | ✅ migrations **0001–0010 applied** (0010 on 2026-12-08 ~10:45 IST); `verify_security.sql` (checks 1–114b) passed after 0010 (owner-run); "Confirm email" OFF; `.env.local` written (git-ignored) | Apply each new migration **before** pushing code that needs it |
 | Auth Site URL / redirect | ✅ Vercel URL + `http://localhost:5173` | — |
 | Test data on the hosted DB | 🟡 throwaway accounts/trips from verification runs | Run the cleanup SQL in §6 before the demo/submission |
 | Vercel project | ✅ `trip-split-olive.vercel.app` (Vite preset, two `VITE_SUPABASE_*` vars, no Supabase integration) | Keep a migration-before-push order: apply new SQL on Supabase **before** pushing code that needs it |
@@ -257,6 +268,25 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 
 **The 20 mandatory cases** are covered by domain + DB tests (cases 1–14, 20 in `src/domain/*.test.ts`; 8, 9, 11–13, 15–19 in `tests/db/expenses.test.ts`) and the hosted run (§7e).
 
+## 4f. Implemented in Phase 8
+
+**No new dependencies.** Charts are hand-made SVG/CSS (see decisions log: deviation from the planned Recharts).
+
+**Migration** `0010_trip_closure.sql` (forward-only; reference in `docs/DATABASE.md` → "Migration 0010"):
+- `trips.closed_by` (trip_members id, **no FK** — the 0007 rule) and `trips.reopened_at`; neither is client-writable.
+- `trip_ledger_fingerprint(trip)` (any active member): md5 over every expense's `id:version:deleted_at`.
+- `close_trip(trip, expected_fingerprint)` (admin): locks the trip row `FOR UPDATE`, refuses `trip_already_completed` / `ledger_changed`, sets completed + `closed_at` + `closed_by` (+ `started_at` if it never started).
+- `reopen_trip(trip)` (admin): completed → ongoing, clears `closed_*`, sets `reopened_at`; `trip_not_completed` otherwise.
+- `set_trip_status` now only moves between planning and ongoing (`use_close_trip` / `use_reopen_trip`).
+- **Race guard:** BEFORE triggers on `expenses` (insert/update) and `expense_allocations` (insert/update/delete) take `FOR SHARE` on the trip row and reject a completed trip. This serialises every expense write with `close_trip`'s `FOR UPDATE`: if the close commits first, the write fails with `trip_completed`; if the write commits first, the close's fingerprint differs → `ledger_changed`. A closed ledger is always exactly the one the admin confirmed.
+
+**Code**
+- Pure/tested `src/domain/settlement.ts` (`settle`, `applyTransfers`, `transfersFor`, `EXACT_LIMIT = 16`, `SettlementError`) and `src/domain/report.ts` (`categoryBreakdown`, `dailySpend`, `estimateScopes`, `tripRecap`, `journeyOutline`, basis-point shares via BigInt).
+- `src/features/report/`: `useTripReport` (derives everything from the stored ledger + itinerary), `charts.tsx` (doughnut, day bars, paid-vs-share bars — each with a table or exact figures), `SettlementPlanCard`, `TripClosureDialogs` (Close: fingerprint first, then reload the figures, so the summary shown is never older than what is confirmed).
+- `views/AnalysisView.tsx` rewritten (now under `RouteLayout`); `TripLifecycle` offers Close / Reopen; services `ledgerFingerprint`, `closeTrip`, `reopenTrip`; error messages; types.
+- Tests: `src/domain/settlement.test.ts` (19: the brief's cases 1–15 + exact-limit timing + **brute-force equivalence for n ≤ 8** + properties), `src/domain/report.test.ts` (15), `tests/db/closure.test.ts` (11); existing DB tests now close/reopen through the new RPCs; `verify_security.sql` checks 105–114b.
+- Screenshots: `docs/screenshots/phase8-trip-report.jpg`, `phase8-trip-report-mobile.jpg`.
+
 ## 5. Decisions log
 
 | When | Decision | Status |
@@ -324,14 +354,24 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-08 | **Phase 7:** `RouteProvider` lives in `TripWorkspaceLayout` (one per trip) so the header quick-add and Expenses view can link stops/journeys; `RouteLayout` is only the loading/error gate. | Decided |
 | 2026-12-08 | **Phase 7 fix 0009:** deferred constraint-trigger functions must be SECURITY DEFINER (they run at COMMIT as the caller). Rule for future migrations: any deferred trigger that calls a revoked helper or reads RLS tables runs as its owner. | Decided |
 | 2026-12-08 | **Phase 7:** receipts (P2) not built; documented as pending. No settlement optimisation, closure, charts, UPI, OCR or FX (Phase 8+). | Decided (owner brief) |
+| 2026-12-08 | **Phase 8 deviation:** charts are hand-made SVG/CSS instead of Recharts (AGENTS §1 stack). Reason: three simple charts, no new dependency or bundle weight, integer basis-point geometry, and each chart ships with an equivalent table / exact figures for accessibility. | Decided (agent; owner may override) |
+| 2026-12-08 | **Phase 8:** settlement exact up to **16 non-zero balances** (bitmask DP, 2¹⁶ states, < 2 s worst case in tests); above that a deterministic largest-first plan labelled "Simplified" in the UI. Ties by `(joined_at, id)`. | Decided |
+| 2026-12-08 | **Phase 8:** the final report is **derived live from the frozen ledger**, not stored as a snapshot table; reopening + editing changes it (it becomes "Preliminary" again). | Decided |
+| 2026-12-08 | **Phase 8:** closing requires the **ledger fingerprint** the admin saw; `set_trip_status` can no longer close/reopen. A trip may be closed from Planning too (e.g. a trip recorded afterwards). | Decided |
+| 2026-12-08 | **Phase 8:** mark-as-paid (recorded settlement payments) and a node/arrow settlement diagram **not built** (optional P2 in the brief); the plan says payments happen outside TripSplit. | Decided (owner brief: skip if no time) |
+| 2026-12-08 | **Phase 8:** the day-by-day chart buckets by **payment date** (`occurred_at`), so advance bookings appear under "Before the trip" rather than on the day of use. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
 **Done 2026-12-07 on the hosted project** — see §7. To re-run the live API script: it lives outside the repo (session scratchpad), so it is not reproducible from the repo; the equivalent DB behaviour is covered by `tests/db/rls.test.ts`.
 
 ### Cleaning up test data on the hosted project
-Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, so run in the SQL Editor, in this order (route tables since Phase 3, group tables since Phase 4 — `location_groups` must go **after** `stops`, which reference it):
+Verification runs leave throwaway accounts (`tripsplit-livetest-…@example.com`) and trips (some named `__live_test__…`, some created through the UI as "Manali Diaries"). Direct user deletion fails because of `ON DELETE RESTRICT`, and since Phase 8 a **completed** trip's expenses can't be deleted until it is reopened, so run in the SQL Editor, in this order (route tables since Phase 3, group tables since Phase 4 — `location_groups` must go **after** `stops`, which reference it):
 ```sql
+-- Phase 8: reopen completed test trips first (the 0010 guard refuses changes to a completed trip's ledger).
+update public.trips set status = 'ongoing', closed_at = null, closed_by = null
+ where status = 'completed'
+   and created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 -- Phase 7: expenses first (they reference stops, legs and members; allocations cascade).
 delete from public.expenses
  where trip_id in (select id from public.trips
@@ -362,7 +402,7 @@ delete from public.trips
  where created_by in (select id from auth.users where email like 'tripsplit-livetest-%@example.com');
 delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ```
-(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Phase 6 added `__live_test__ participation checks`, `__live_test__ Manali Diaries` (Phase 6 demo, ongoing, 4 members) and `__live_test__ start-trip UI check` with accounts `…-p6-aman/riya/karan/neha/eve-*`; Phase 6 adds no tables either (participant lists are columns on stops/legs), so the SQL is still complete. Phase 7 added several `__live_test__ expense checks` trips (one per script run; the full one is completed) and `__live_test__ Rajasthan Trip` (×3; only the last, id `dabaa50d-…`, is the full demo) with accounts `…-p7-aman/riya/karan/neha/eve-*`; the `expenses` delete above is new for it. Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
+(`profiles` rows cascade from `auth.users`.) Phase 3 test trips are named `__live_test__ Phase3 route`, `__live_test__ UI Manali`, `__live_test__ UI 36 stops` (accounts `tripsplit-livetest-p3*`, `…-ui-*`). Phase 4 added `__live_test__ Phase4 groups` (×2), `__live_test__ P4 pos`, `__live_test__ Manali Diaries` (×2, one partial from a failed seed run) and `__live_test__ 40 stops 5 groups` (accounts `…-p4*`, `…-ui4-*`). Phase 5 added `__live_test__ timing checks` (its timezone was set to UTC by check 12) and `__live_test__ Manali Diaries` (the Phase 5 demo) with accounts `…-p5-a/b/e-*`. Phase 5 adds no tables, so the SQL below is unchanged. Phase 6 added `__live_test__ participation checks`, `__live_test__ Manali Diaries` (Phase 6 demo, ongoing, 4 members) and `__live_test__ start-trip UI check` with accounts `…-p6-aman/riya/karan/neha/eve-*`; Phase 6 adds no tables either (participant lists are columns on stops/legs), so the SQL is still complete. Phase 7 added several `__live_test__ expense checks` trips (one per script run; the full one is completed) and `__live_test__ Rajasthan Trip` (×3; only the last, id `dabaa50d-…`, is the full demo) with accounts `…-p7-aman/riya/karan/neha/eve-*`; the `expenses` delete above is new for it. Phase 8 added `__live_test__ P8 closure` (×3, one per script run) with accounts `…-p8-admin/member/eve-*`, and closed the Rajasthan demo (`dabaa50d-…`). Do this before the demo/submission so the public project is clean. **This SQL has not been executed** (the route-table deletes are untested; if one errors, it tells you which table to clear first).
 
 ## 7. Test results (actual, 2026-12-07 evening, this machine)
 
@@ -453,11 +493,30 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Mobile 390×844 (+ 348 px pane) | ✅ after fixes found in this run: summary tiles no longer run together, balance amounts consistent (₹4,900), balances become a stacked list on phones (the table hid the Balance column), header actions are 44 px icon squares so the title keeps room. Form picker fixes from the same run: journeys in route order, "Delhi (start)" / "Delhi (return)", food/tea stops default to Food. |
 | Not verified | ⚠️ expense form + panel on a real phone (emulated only); collapsed group card total in the browser (unit-tested `groupTotal`, not clicked); exact-split UI and the admin-override checkbox in the browser (DB/API-tested); realtime after a real network drop; currencies with exponent 0 in the UI (unit-tested); screen reader; other browsers; adding an expense on the live URL (only the signed-in Expenses page was checked there) |
 
+## 7f. Phase 8 test results (2026-12-08 ~10:30–11:00 IST, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ✅ 0 errors, 0 warnings |
+| `npx vitest run` | ✅ 21 files, **351 tests** (308 before + settlement 19, report 15, closure DB 11; `verify_security.sql` checks 1–114b in PGlite) |
+| `npm run build` | ✅ |
+| Hosted `verify_security.sql` (owner) | ✅ passed after 0010 (owner's report; I did not see the output) |
+| **Hosted live API run, 3 fresh accounts, 20 checks** | ✅ **20/20**: member records an expense; member reads the fingerprint, outsider can't; member / outsider close refused; `set_trip_status` can't bypass; **stale confirmation → `ledger_changed`, trip stays ongoing**; admin closes (member sees completed + `closed_at` + `closed_by`); post-close create / delete / budget / route edit refused; closed data still readable; member reopen refused; admin reopens (closed_* cleared, `reopened_at` set); expense after reopen accepted and balances move (Ravi +330 / Ada −330); **race, 6 rounds of close ∥ create_expense: exactly one side won every round (close won 3×, expense won 3×), a closed trip never contained an unconfirmed expense.** _Two earlier runs stopped on script bugs (missing helper; PowerShell nested-array count) — fixed; final run clean._ |
+| **Rajasthan demo (hosted)** | ✅ budget set to ₹15,000 → report: total ₹12,600 (Stay 9,000 / Food 2,400 / Transport 1,200 = 71.4 / 19.0 / 9.5 %), remaining ₹2,400, 84 % used; Aman +4,900, Riya −1,700, Karan −2,900, Neha −300; plan Riya → Aman 1,700, Karan → Aman 2,900, Neha → Aman 300 ("computed exactly"); estimate Stays ₹15,000 vs ₹9,000 linked. **Closed through the UI** by Aman (the dialog showed the same summary) → "Final report — closed on 8 Dec · 10:50 AM by Aman (demo)". |
+| **Browser, two sessions** (Aman admin `localhost`, Riya member `[::1]`) | ✅ Riya's open report switched to **Final live** (realtime on `trips`), "You pay ₹1,700.00 in total"; after a full reload Aman's trip is still COMPLETED, no Add-expense button anywhere. |
+| 320 / 390 px | ✅ after one fix found here (grid items in the 2-column chart row lacked `min-w-0`; the category card overflowed by 40 px at 320): no element wider than the viewport; the doughnut stacks above its table; day bars scroll horizontally inside their card. |
+| Not verified | ⚠️ the "ledger changed" message in the browser (API-verified only); real phone; screen reader on the chart tables; other browsers; the deployed site (not pushed yet) |
+
 ## 8. Known bugs / limitations / mocks
 
-- **Mocks: none.** Phase 7 known issues / limitations:
+- **Mocks: none.** Phase 8 known issues / limitations:
+  - A completed trip's expenses can't be hard-deleted (even by the DB owner) until it is reopened — the cleanup SQL does that first. Proposed fix: a migration dropping DELETE from `expense_allocations_guard_trip_open` (no race depends on it: allocation deletes only happen inside `update_expense`, which also updates the guarded expense row).
+  - "Invite friends" is still shown on a completed trip; joining is refused by the database (`trip_completed`) with a clear message.
+  - No recorded settlement payments: balances stay as computed until people settle outside the app.
+  - Headless-Edge screenshots at 390 px crop the right edge (Edge's minimum window width); the in-app browser at 390 / 320 px shows no overflow. The README mobile screenshot was taken in the in-app browser.
+- Phase 7 known issues / limitations:
+
   - Receipts / photo uploads (P2) are not built.
-  - Balances show who owes/is owed; **who pays whom** (settlement) is Phase 8.
   - Currency stays fixed per trip; no FX.
   - Realtime refetches the whole ledger on any expense event (fine for hackathon-sized trips).
   - Advance without a "used on" date uses overlap with the trip's planned dates, so someone joining on the last day counts as eligible for a whole-trip booking — the user can untick them.
@@ -490,7 +549,6 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
   - Repeated inserts at the same spot lengthen `order_key`s; no rebalance is implemented (measured: longest key 4 chars after 34 sequential inserts; a 43-stop mixed-ops DB test stays valid).
   - Several stops cannot be dragged as a group, and drag is mouse/touch only (keyboard users use the panel's earlier/later buttons).
   - Estimated costs and day partitions are not built (Phase 5+).
-- The Analysis view remains an honest placeholder (Phase 8).
 - Invites never expire; there is no per-invite revocation; no `join_trip` attempt throttling.
 - `useWorkspaceData` swallows background-refresh errors by design (keeps showing the last good data); a persistent outage is only surfaced on the next explicit load.
 - Two `<dialog>`s can exist on the Members route (layout + view each mount an `InviteDialog`); harmless but slightly redundant.
@@ -498,15 +556,16 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - Build emits one lazy chunk > 300 kB; revisit in Phase 9.
 - Vite 8 / react-router 8 / TypeScript 6 are very new; pin to the previous major if a dependency problem appears.
 
-## 9. Readiness for Phase 8
+## 9. Readiness for Phase 9
 
-Ready. `src/domain/ledger.ts` gives exact per-member `paid` / `consumed` / `net` (integers, Σ net = 0, reconciliation check) from the persisted allocations; Phase 8 adds settlement (bitmask DP / greedy fallback), recorded settlement payments, close/reopen, analysis charts and the trip report on top. Nothing in Phase 7 computes who pays whom.
+Ready. All P0 money features exist end to end (ledger → balances → settlement → close → final report). Phase 9 is responsive & journal-styling polish; it should not change any money code. The large lazy chunk (> 300 kB) noted earlier is still there.
 
 ## 10. Recommended next steps
 
-1. Owner: smoke-test "Add expense" on the live site with your own trip (Phase 7 is deployed; the agent checked the demo trip's Expenses page signed in).
-2. Owner: run the cleanup SQL (§6, now including `expenses`) before the demo/submission.
-3. Phase 8 (balances → settlement, close, analysis) — only when the owner starts it.
+1. Owner: OK the Phase 8 push (deploys to Vercel); then smoke-test the Analysis view and Close / Reopen on the live site with your own trip.
+2. Optional small migration 0011: drop DELETE from the allocation guard trigger so completed trips can be deleted without reopening (see §8).
+3. Owner: run the cleanup SQL (§6, now reopening completed test trips first) before the demo/submission.
+4. Phase 9 (responsive & styling polish) — only when the owner starts it. Feature freeze 14:00 IST.
 
 ## 11. Time log
 
@@ -532,3 +591,6 @@ Ready. `src/domain/ledger.ts` gives exact per-member `paid` / `consumed` / `net`
 | 2026-12-08 ~03:00 | Hosted check found every expense save failing (deferred trigger privileges) → 0009 written; owner applied it + verify_security (passed) |
 | 2026-12-08 ~03:30 | Phase 7 hosted-verified (20 live checks, two-session browser run, 390 px); committed locally |
 | 2026-12-08 ~03:40 | Phase 7 pushed (eb4b50e); Vercel redeployed — bundle hashes match the verified build, live Expenses page checked signed in |
+| 2026-12-08 ~10:40 | Phase 8 domain (settlement, report), migration 0010 and UI done; 351 tests |
+| 2026-12-08 ~10:45 | Owner applied 0010 + verify_security (passed) |
+| 2026-12-08 ~11:00 | Phase 8 hosted-verified (20 live checks incl. 6 race rounds, Rajasthan demo closed via the UI, two sessions, 320 / 390 px); committed locally |

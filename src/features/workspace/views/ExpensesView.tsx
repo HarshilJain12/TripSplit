@@ -128,7 +128,7 @@ export default function ExpensesView() {
         <h3 id="balances-heading" className="text-xl">
           Member balances
         </h3>
-        <p className="text-sm text-ink-muted">Paid − share = balance. Positive means the group owes them. Settling up comes with the trip report.</p>
+        <p className="text-sm text-ink-muted">Paid − share = balance. Positive means the group owes them. Who pays whom is in the trip report (Analysis).</p>
         {/* Phones: one row per person, balance first (a 4-column table would hide it off-screen). */}
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-surface text-sm sm:hidden">
           {ledger.balances.map((b) => {

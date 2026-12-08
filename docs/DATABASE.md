@@ -194,6 +194,19 @@ no live stop in a deleted/unknown group; no live group without live stops (`rout
 
 * Deferred constraint triggers fire at **COMMIT**, after the RPC's `SECURITY DEFINER` scope has ended, i.e. as the API caller (`authenticated`), which has no `EXECUTE` on the internal helper — so with 0008 alone every expense save failed on the hosted project. 0009 makes `expense_assert_balanced`, `expenses_check_balanced` and `expense_allocations_check_balanced` `SECURITY DEFINER` (still `search_path = ''`, still revoked from clients). `verify_security.sql` rolls back (deferred triggers never fire there) and PGlite did not reproduce the failure, so CHECK 104 and a DB test pin the fix structurally. **Rule:** a deferred trigger that calls a revoked helper or reads RLS-protected tables must run as its owner.
 
+## Migration 0010 (Phase 8): closing and reopening a trip
+
+* **Columns.** `trips.closed_by` (trip_members id of the admin who closed it; **no FK**, the 0007 rule) and `trips.reopened_at`. Neither is client-writable (not in the column grant).
+* **`trip_ledger_fingerprint(p_trip_id)` → text** (any active member; `not_trip_member` otherwise): md5 over every expense row's `id:version:deleted_at`, ordered by id. Any add / edit / delete changes it.
+* **`close_trip(p_trip_id, p_expected_fingerprint)` → `{status, closed_at}`** (active admin; `not_trip_admin`): `SELECT … FOR UPDATE` on the trip row, then `trip_already_completed` if completed, `ledger_changed` if the fingerprint differs (or is null); else status completed, `closed_at = now()`, `closed_by`, `started_at` filled if it was never started. Allowed from planning or ongoing.
+* **`reopen_trip(p_trip_id)` → `{status}`** (active admin): completed → ongoing, clears `closed_at` / `closed_by`, sets `reopened_at`; `trip_not_completed` otherwise.
+* **`set_trip_status`** now only moves between planning and ongoing: `use_close_trip` / `use_reopen_trip`.
+* **Race guard.** `expense_guard_trip_open()` (SECURITY DEFINER, `search_path = ''`, revoked from clients) runs BEFORE INSERT/UPDATE on `expenses` and BEFORE INSERT/UPDATE/DELETE on `expense_allocations`: `SELECT status … FOR SHARE` on the trip row, `trip_completed` if completed. FOR SHARE conflicts with close_trip's FOR UPDATE, so a close and an expense write are serialised: close first → the write re-reads the row and fails; write first → the close waits, recomputes the fingerprint in a fresh snapshot and fails with `ledger_changed`. (The expense RPCs' own status check is unlocked; the trigger is what makes it race-safe.)
+* **Consequence:** a completed trip's expenses cannot be deleted, even by the owner/service role (the cascade to allocations hits the guard). Reopen first (the cleanup SQL in PROGRESS §6 does).
+* The completed-trip freeze of route, groups, participation, settings and joins predates 0010 (each RPC/policy checks the status).
+* The final report is **derived** from the frozen ledger (no snapshot table).
+* Tests: `tests/db/closure.test.ts`; `verify_security.sql` checks 105–114b.
+
 ## Migration strategy
 
 * Forward-only, numbered files: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration; add a new one.

@@ -200,8 +200,8 @@ describe('trip lifecycle', () => {
     expect(t.started_at).not.toBeNull()
     expect(await call(ALICE, 'select public.start_trip($1)', [trip])).toMatch(/invalid_status_transition/)
     // Close + reopen keep the original start moment.
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [trip]))
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [trip]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [trip]))
+    await as(ALICE, () => db.query("select public.reopen_trip($1)", [trip]))
     const again = (await db.query<{ started_at: string }>('select started_at from public.trips where id = $1', [trip])).rows[0]!
     expect(iso(again.started_at)).toBe(iso(t.started_at))
   })
@@ -273,7 +273,7 @@ describe('stop and journey participants', () => {
     expect(await call(ALICE, "select public.set_participants('thing', $1, 'all')", [s.id])).toMatch(/invalid_kind/)
     expect(await call(BOB, 'update public.stops set participant_ids = $2 where id = $1', [s.id, [alice]])).toMatch(/permission denied/)
     await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [trip]))
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [trip]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [trip]))
     expect(await call(ALICE, "select public.set_participants('stop', $1, 'all')", [s.id])).toMatch(/trip_completed/)
   })
 

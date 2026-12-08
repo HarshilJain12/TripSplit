@@ -236,7 +236,7 @@ Sharing the link grants edit access to anyone holding it. `[PROPOSED]` Admins ca
 - Boundary rule `participates_from <= t < participates_until`; a date-only reference counts only if the whole local day is covered; undated items are tentative. Reference instant: stop arrival (else departure), journey departure (else arrival).
 - Stops/journeys have `participant_mode` "everyone travelling then" vs "only selected people" (fixed list, stable when members join); any active member edits it; including someone outside their dates is admin-only.
 - Advance expenses (booked before use) take eligibility at the moment of use, or beneficiaries are chosen explicitly. Window edits never rewrite stored allocations.
-- Lifecycle: admin "Start the trip" records `started_at`; Close/Reopen arrive with the report (Phase 8).
+- Lifecycle: admin "Start the trip" records `started_at`; admin "Close trip" (confirmed against the ledger fingerprint) and "Reopen trip" since Phase 8.
 
 ---
 
@@ -372,7 +372,7 @@ Nothing below overrides an agreed decision; each closes an ambiguity. Items mark
 | React Flow (`@xyflow/react`) | ✔ | Pan/zoom/fit, custom nodes, custom edges, touch pinch built in. **Do not use its parent/child sub-flow for collapse** — derive visible nodes ourselves. Keep node count modest; write drag-end once (not per mousemove). Mobile is usable for viewing only (G21). |
 | Tailwind + custom CSS | ✔ | Tokens as CSS variables; journal details in plain CSS. |
 | Supabase Postgres + Auth + Realtime + Storage | ✔ (best fit) | Relational money + transactional RPCs + RLS enforcement is exactly what the PS rule "enforced by backend" needs; Firebase/Firestore would make allocation integrity and settlement queries harder. See risks R4–R6. |
-| Recharts | ✔ | Lazy-load the Analysis route to keep initial bundle small. |
+| Recharts | ✘ (Phase 8 deviation) | Not used: the three report charts are hand-made SVG/CSS with equivalent tables — no dependency, integer geometry. |
 | Lucide + custom SVG | ✔ | |
 | Vercel | ✔ | Free; env vars in dashboard. |
 | Maps / LLM | ✘ in V1 | Optional; skip. If ever added, must degrade gracefully. |
@@ -470,6 +470,7 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 **Phase 8 — Balances, close, analysis, settlement, recap** · Depends: 7.
 - Live balances; close/reopen (DB-enforced read-only); Analysis page with total, per-person, category chart, day trend, paid-vs-consumed, estimated-vs-actual, settlement, recap.
 - **Accept:** the PS sample scenario (Aman/Riya/Karan/Neha) produces correct balances and a reconciling minimal settlement; balances = 0 after applying transfers; labelled "simplified" only when the fallback ran.
+- **Delivered 2026-12-08** (see PROGRESS §4f/§7f; migration 0010): as above. Exact settlement cap = 16 non-zero balances. Closing is confirmed against a ledger fingerprint and race-safe (FOR SHARE guard on expense writes vs FOR UPDATE in `close_trip`). Charts are hand-made SVG/CSS with tables instead of Recharts (recorded deviation). Mark-as-paid (P2) and a settlement diagram not built.
 
 **Phase 9 — Responsive & journal styling polish** · Depends: 5, 8.
 - Design-system pass, mobile layouts, accessibility (contrast, focus, 44 px targets), empty/error/loading audit.

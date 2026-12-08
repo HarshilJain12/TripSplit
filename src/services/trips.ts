@@ -236,3 +236,27 @@ export async function startTrip(tripId: string): Promise<void> {
   const { error } = await supabase.rpc('start_trip', { p_trip_id: tripId })
   if (error) failWith(error)
 }
+
+// ------------------------------------------------------- closing (0010) ----
+
+/** A short hash of the live ledger. The close dialog loads it with the summary it shows. */
+export async function ledgerFingerprint(tripId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('trip_ledger_fingerprint', { p_trip_id: tripId })
+  if (error) failWith(error)
+  return data as string
+}
+
+/**
+ * Admin-only. Closes the trip IF the ledger still matches the fingerprint the
+ * admin confirmed; otherwise throws a conflict ('ledger_changed') and nothing changes.
+ */
+export async function closeTrip(tripId: string, fingerprint: string): Promise<void> {
+  const { error } = await supabase.rpc('close_trip', { p_trip_id: tripId, p_expected_fingerprint: fingerprint })
+  if (error) failWith(error)
+}
+
+/** Admin-only: completed -> ongoing. Expenses and the route become editable again. */
+export async function reopenTrip(tripId: string): Promise<void> {
+  const { error } = await supabase.rpc('reopen_trip', { p_trip_id: tripId })
+  if (error) failWith(error)
+}

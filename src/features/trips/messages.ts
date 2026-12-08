@@ -15,6 +15,13 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
   if (has('invalid_dates') || has('trips_dates_ordered')) return 'The end date can’t be before the start date.'
   if (has('unsupported_currency') || has('trips_currency_supported')) return 'That currency isn’t supported yet.'
   if (has('invalid_join_code')) return 'That invitation isn’t valid. It may have been turned off or replaced with a new one.'
+  // Closing / reopening (migration 0010)
+  if (has('ledger_changed')) {
+    return 'Someone added, edited or deleted an expense while you were reviewing. The trip was NOT closed — check the updated summary and confirm again.'
+  }
+  if (has('trip_already_completed')) return 'This trip has already been closed.'
+  if (has('trip_not_completed')) return 'This trip is not closed, so there is nothing to reopen.'
+  if (has('use_close_trip') || has('use_reopen_trip')) return 'Use Close trip or Reopen trip for that.'
   if (has('trip_completed')) return 'This trip has been completed, so it can’t be changed or joined.'
   if (has('not_trip_admin')) return 'Only trip admins can do that.'
   // Route / itinerary (migration 0003)
@@ -87,6 +94,7 @@ export function failWith(error: DbError): never {
       text.includes('stop_not_found') ||
       text.includes('group_not_found') ||
       text.includes('leg_not_found') ||
-      text.includes('participation_conflict'),
+      text.includes('participation_conflict') ||
+      text.includes('ledger_changed'),
   )
 }

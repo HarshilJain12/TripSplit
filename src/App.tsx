@@ -57,8 +57,9 @@ export default function App() {
                 <Route path="members" element={<MembersView />} />
                 {/* Expenses name their stop / journey and can be linked to one. */}
                 <Route path="expenses" element={<ExpensesView />} />
+                {/* The trip report includes the travel recap and estimates per stop / journey. */}
+                <Route path="analysis" element={<AnalysisView />} />
               </Route>
-              <Route path="analysis" element={<AnalysisView />} />
               <Route path="settings" element={<SettingsView />} />
               <Route element={<RouteLayout />}>
                 <Route path="*" element={<CanvasView />} />

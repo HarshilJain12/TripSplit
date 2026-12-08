@@ -449,7 +449,7 @@ describe('edit, delete and permissions', () => {
   it('completed trips reject every expense write', async () => {
     const t = await rajasthan()
     const e = (await addExpense(RIYA, t.trip, { amount: 3000, at: DAY2_DINNER, paidBy: t.riya, among: [t.riya] })) as { id: string }
-    await as(AMAN, () => db.query("select public.set_trip_status($1, 'completed')", [t.trip]))
+    await as(AMAN, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [t.trip]))
     expect(await addExpense(RIYA, t.trip, { amount: 3000, at: DAY2_DINNER, paidBy: t.riya, among: [t.riya] })).toMatch(/trip_completed/)
     expect(await editExpense(AMAN, e.id, 1, { amount: 3000, at: DAY2_DINNER, paidBy: t.riya, among: [t.riya] })).toMatch(/trip_completed/)
     expect(await call(AMAN, 'select public.delete_expense($1, 1)', [e.id])).toMatch(/trip_completed/)

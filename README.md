@@ -3,7 +3,16 @@
 A shared journal for group trips: plan multi-stop routes together, track shared expenses, and settle up with the fewest payments.
 Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *TripSplit*).
 
-> **Status: Phase 7 of 12 — the expense ledger.** One shared ledger in exact paise/cents (no floating point): record an expense
+> **Status: Phase 8 of 12 — trip report and settlement.** The Analysis view is a full trip report: total, budget used, **who pays
+> whom with the fewest payments**, paid vs share per person, spending by category (doughnut) and by day (bars), estimated vs actual,
+> and a travel recap of the itinerary. Every chart has a matching table. The settlement is deterministic and exact: the **minimum
+> number of payments for up to 16 people with a non-zero balance** (bitmask DP over zero-sum groups), and above that a clearly
+> labelled **"simplified"** largest-first plan that still settles everyone to the paisa. An **admin closes the trip** after a
+> confirmation showing the final figures; the database closes it only if no expense changed since that screen loaded, and from then
+> on refuses every expense, budget, itinerary and membership change (an admin can reopen it). Open trips show a *preliminary*
+> report that updates live; closed trips a *final* one.
+>
+> Phase 7 — the expense ledger. One shared ledger in exact paise/cents (no floating point): record an expense
 > from the header on any view, the Expenses page, or a stop's / journey's panel — general, on a stop, or on a journey. Split it
 > **equally** (remainders to the earliest joiners) or by **exact amounts** (must add up to the paisa). The split is suggested from
 > who was travelling at that moment: late joiners and early leavers are left out with a reason, and only an admin can include them
@@ -11,7 +20,7 @@ Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *T
 > total, *you paid / your share / your balance*, everyone's balance, search and filters; stop cards, journeys and collapsed groups
 > show what was spent there (never "₹0"). **Estimates and a trip budget** are planning figures kept visibly separate — they never
 > change totals or balances. Edits and deletes are version-checked (recorder or admin) and sync live; deleting or splitting a stop
-> never loses its expenses. *Who pays whom (settlement), trip close and charts come in Phase 8; receipts (optional) are not built.*
+> never loses its expenses. *Receipts and mark-as-paid (optional) are not built.*
 >
 > Phase 6: admins set when each member joins and leaves the group separately from workspace access, and start the trip; every stop
 > and journey shows who takes part ("3/4"); concurrent edits to different fields both survive; a header indicator shows sync status.
@@ -33,7 +42,7 @@ Documentation: [PROJECT_PLAN.md](PROJECT_PLAN.md) (spec) · [AGENTS.md](AGENTS.m
 ## Tech stack
 
 React 19 · TypeScript · Vite · React Router · Tailwind CSS v4 · Supabase (Postgres, Auth, Realtime, Storage) · Zod · Lucide icons · Vitest · PGlite (database tests) · Vercel.
-Canvas: React Flow (`@xyflow/react`). Planned for later phases: Recharts (analysis).
+Canvas: React Flow (`@xyflow/react`). Report charts: hand-written SVG/CSS (Recharts was planned but not needed).
 
 ## Local setup
 
@@ -47,7 +56,7 @@ npm install
 
 1. Create a project at <https://supabase.com> (region **Mumbai / ap-south-1** recommended).
    Under *Data access*: keep **Enable Data API** on, **Grant API access to new tables automatically** off, **Enable RLS on new tables automatically** on.
-2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, `0005_timing.sql`, `0006_participation.sql`, `0007_member_embed_fix.sql`, `0008_expenses.sql`, then `0009_expense_balance_check_definer.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
+2. **SQL Editor → New query**: run each file in `supabase/migrations/` in order — `0001_foundation.sql`, `0002_trip_creation_and_invites.sql`, `0003_route_itinerary.sql`, `0004_location_groups.sql`, `0005_timing.sql`, `0006_participation.sql`, `0007_member_embed_fix.sql`, `0008_expenses.sql`, `0009_expense_balance_check_definer.sql`, then `0010_trip_closure.sql`. (The editor warns about "destructive operations" for 0002 and 0004 because they replace functions; that is expected.)
 3. **SQL Editor → New query**: paste `supabase/tests/verify_security.sql` and run it. It must return `ALL SECURITY CHECKS PASSED`.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" (otherwise sign-ups wait for an email, and the built-in email sender is heavily rate-limited).
 5. **Authentication → URL Configuration**: set *Site URL* to `http://localhost:5173` for development; for a deployment set it to your Vercel URL and add `https://<your-url>/**` to the redirect list.
@@ -92,14 +101,25 @@ src/
   layouts/             AppLayout, AuthLayout
   pages/               route-level pages
   features/auth/       session provider, route guards, validation, error messages
-  domain/              pure TypeScript: money, splits, ledger/balances, eligibility, route, timing (no React/Supabase)
-  features/            UI by feature (auth, trips, workspace, route canvas, expenses)
+  domain/              pure TypeScript: money, splits, ledger/balances, settlement, report, eligibility, route, timing (no React/Supabase)
+  features/            UI by feature (auth, trips, workspace, route canvas, expenses, report)
   services/            Supabase data access (profiles, trips, route, expenses)
   hooks/               shared hooks
   lib/                 env, Supabase client, formatting
   types/               database types
   styles/tokens.css    design tokens (colours, type, radii, shadows)
 ```
+
+## How the money works
+
+* **Exact amounts.** Money is stored and computed as whole paise/cents (`bigint` in Postgres); no floating point anywhere, including chart percentages (integer basis points).
+* **Splits.** Equal: `floor(total / n)` each, the remainder goes one unit at a time to the earliest joiners (`joined_at`, then id). Exact: the amounts must add up to the total, or the save is refused with the difference. The allocations are stored and never recomputed from today's member list.
+* **Late joiners / early leavers.** A member can share an expense only if they were travelling at that moment (advance bookings: at the moment of use). Anyone else needs an admin's explicit, recorded override.
+* **Balances.** paid − share. Estimates and the budget never enter totals, balances or settlement (test-enforced).
+* **Settlement.** From the net balances, the plan with the **fewest payments** is computed exactly for up to 16 people with a non-zero balance: the number of payments is (people − largest number of disjoint zero-sum groups), found with a bitmask DP, then each group is settled largest-first. Above 16 people the app uses a deterministic largest-creditor ↔ largest-debtor plan and labels it **"Simplified"**. Ties follow join order, so the same ledger always gives the same plan. Circular debts cancel automatically. Tests check, among others, that applying the payments brings every balance to exactly 0 and that the exact plan equals a brute-force minimum for up to 8 people.
+* **Closing.** Admin-only, confirmed against a fingerprint of the ledger; a database lock makes a close and a concurrent expense save strictly one-after-the-other, so a closed trip never contains an expense the admin did not see.
+
+Screenshots: [trip report (desktop)](docs/screenshots/phase8-trip-report.jpg) · [trip report (phone)](docs/screenshots/phase8-trip-report-mobile.jpg) · [expenses (phone)](docs/screenshots/phase7-expenses-mobile.jpg)
 
 ## Deployment
 
@@ -109,4 +129,4 @@ Vercel: import the repo, framework preset *Vite*, add the two `VITE_SUPABASE_*` 
 
 ## Open-source libraries
 
-react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow — canvas rendering and pan/zoom only; itinerary logic is ours), zod, lucide-react, tailwindcss, @fontsource-variable/inter, @fontsource-variable/fraunces, vite, @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (property-based tests only), @electric-sql/pglite (tests only). Fonts: Inter and Fraunces (SIL OFL), self-hosted via Fontsource.
+react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow — canvas rendering and pan/zoom only; itinerary logic is ours), zod, lucide-react, tailwindcss, @fontsource-variable/inter, @fontsource-variable/fraunces, vite, @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (property-based tests only), @electric-sql/pglite (tests only). Charts are hand-written SVG/CSS (no chart library). Fonts: Inter and Fraunces (SIL OFL), self-hosted via Fontsource.

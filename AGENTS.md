@@ -14,7 +14,7 @@ Before you write code: read `PROGRESS.md` "Current state" and "Next steps", then
 - TripSplit: collaborative group-trip planner (journal-style horizontal canvas + timeline) with a unified expense ledger and deterministic, minimised settlement. Hackathon: GDG IIT Patna × Hack2Skill "Prompt Wars".
 - **Deadline: 8 Dec 2026, 18:00 IST.** Solo entry. Deployed public URL + public GitHub repo + README are mandatory.
 - Priority order: **P0 PS-mandatory → P1 agreed canvas vision → P2 optional → P3 V2.** Never sacrifice a higher tier for a lower one.
-- Stack: React + TypeScript + Vite, `@xyflow/react`, Tailwind + custom CSS, Supabase (Postgres/Auth/Realtime/Storage), Recharts, Vercel.
+- Stack: React + TypeScript + Vite, `@xyflow/react`, Tailwind + custom CSS, Supabase (Postgres/Auth/Realtime/Storage), Vercel. Charts are hand-written SVG/CSS (Phase 8 decision; Recharts not used).
 - Money logic is **deterministic code**, never LLM output.
 
 ## 2. Working agreement (how to behave)
@@ -104,7 +104,7 @@ npm run build        # tsc -b && vite build
 Env vars (client): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public anon/publishable key only).
 Migrations: `supabase/migrations/NNNN_*.sql`, forward-only; after applying on the hosted project run `supabase/tests/verify_security.sql`.
 Any change to a migration or RPC must update/extend `tests/db/rls.test.ts` and `docs/DATABASE.md`.
-Data access lives in `src/services/`; pure financial logic lives in `src/domain/` (`money`, `split`, `ledger`, `expenseEligibility` since Phase 7).
+Data access lives in `src/services/`; pure financial logic lives in `src/domain/` (`money`, `split`, `ledger`, `expenseEligibility` since Phase 7; `settlement`, `report` since Phase 8). Closing a trip goes only through `close_trip` (ledger fingerprint); any new table that holds money must get the completed-trip guard trigger (see 0010).
 `verify_security.sql` rolls back, so **deferred triggers never fire in it** and PGlite may not reproduce commit-time privilege errors: any new RPC that writes money must also be exercised once against the hosted API (a committed request) before pushing.
 
 ## 10. Handover protocol (so agents can be swapped)

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0009) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0010) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -574,6 +574,35 @@ begin
   assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
             and proname in ('expense_assert_balanced', 'expenses_check_balanced', 'expense_allocations_check_balanced')) = 3,
     'CHECK 104 failed: migration 0009 not applied (balance check must be SECURITY DEFINER, else every expense save fails at commit)';
+
+  -- 0010: closing / reopening. Admin only, confirmed against the ledger fingerprint; a closed trip rejects expense writes.
+  assert (select err from pg_temp.run_as(null, format('select public.close_trip(%L, ''x'')', trip))) ilike '%permission denied%',
+    'CHECK 105 failed: anon can call close_trip';
+  assert (select err from pg_temp.run_as(eve, format('select public.trip_ledger_fingerprint(%L)', trip))) ilike '%not_trip_member%',
+    'CHECK 106 failed: a non-member can read the ledger fingerprint';
+  assert (select err from pg_temp.run_as(bob, format('select public.close_trip(%L, public.trip_ledger_fingerprint(%L))', trip, trip))) ilike '%not_trip_admin%',
+    'CHECK 107 failed: a member could close the trip';
+  assert (select err from pg_temp.run_as(alice, format('select public.close_trip(%L, ''stale'')', trip))) ilike '%ledger_changed%',
+    'CHECK 108 failed: close_trip accepted a stale ledger confirmation';
+  assert (select err from pg_temp.run_as(alice, format('select public.set_trip_status(%L, ''completed'')', trip))) ilike '%use_close_trip%',
+    'CHECK 109 failed: set_trip_status can still close a trip without the confirmation';
+  assert (select err from pg_temp.run_as(alice, format('select public.close_trip(%L, public.trip_ledger_fingerprint(%L))', trip, trip))) is null,
+    'CHECK 110 failed: the admin could not close the trip with a fresh confirmation';
+  assert (select status = 'completed' and closed_at is not null and closed_by = ali_m from public.trips where id = trip),
+    'CHECK 110b failed: close_trip did not record status / closed_at / closed_by';
+  assert (select err from pg_temp.run_as(bob, format(create_sql, trip, 'late', 100,
+      '2026-12-17T12:00:00+05:30', bob_m, 'equal', both_json, false))) ilike '%trip_completed%',
+    'CHECK 111 failed: an expense was recorded on a completed trip';
+  assert (select count(*) from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+          where p.proname = 'expense_guard_trip_open' and p.prosecdef and p.prosrc ilike '%for share%'
+            and t.tgrelid in ('public.expenses'::regclass, 'public.expense_allocations'::regclass)) = 2,
+    'CHECK 112 failed: the completed-trip guard trigger (FOR SHARE on the trip row) is missing';
+  assert (select err from pg_temp.run_as(bob, format('select public.reopen_trip(%L)', trip))) ilike '%not_trip_admin%',
+    'CHECK 113 failed: a member could reopen the trip';
+  assert (select err from pg_temp.run_as(alice, format('select public.reopen_trip(%L)', trip))) is null,
+    'CHECK 114 failed: the admin could not reopen the trip';
+  assert (select status = 'ongoing' and closed_at is null and reopened_at is not null from public.trips where id = trip),
+    'CHECK 114b failed: reopen_trip did not restore the open state';
 end;
 $$;
 

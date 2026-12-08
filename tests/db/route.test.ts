@@ -546,7 +546,7 @@ describe('field edits, RLS and authorisation', () => {
     expect(upd.affectedRows).toBe(0)
 
     await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [trip]))
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [trip]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [trip]))
     await expect(insertStop(ALICE, trip, r.revision, 'late', { section: 'exploration' })).rejects.toThrow(/trip_completed/)
     const frozen = await as(CARA, () => db.query("update public.legs set mode = 'car' where id = $1", [r.legs[0]!.id]))
     expect(frozen.affectedRows).toBe(0)

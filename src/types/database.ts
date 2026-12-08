@@ -45,6 +45,10 @@ type TripRow = {
   closed_at: string | null
   /** Phase 6: when an admin actually started the trip (planning -> ongoing). */
   started_at: string | null
+  /** Phase 8 (0010): trip_members.id of the admin who closed it (no FK). */
+  closed_by?: string | null
+  /** Phase 8 (0010): last reopen. */
+  reopened_at?: string | null
   version: number
   created_at: string
   updated_at: string
@@ -286,6 +290,10 @@ export type Database = {
         Returns: undefined
       }
       set_trip_status: { Args: { p_trip_id: string; p_status: TripStatus }; Returns: undefined }
+      // Phase 8 (migration 0010)
+      trip_ledger_fingerprint: { Args: { p_trip_id: string }; Returns: string }
+      close_trip: { Args: { p_trip_id: string; p_expected_fingerprint: string }; Returns: { status: 'completed'; closed_at: string } }
+      reopen_trip: { Args: { p_trip_id: string }; Returns: { status: 'ongoing' } }
       // Phase 6 (migration 0006)
       start_trip: { Args: { p_trip_id: string }; Returns: string }
       set_participation: {

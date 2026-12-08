@@ -508,14 +508,14 @@ describe('trip lifecycle', () => {
 
   it('supports planning -> ongoing -> completed -> ongoing and sets closed_at', async () => {
     await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [tripId]))
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [tripId]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [tripId]))
     let r = await db.query<{ status: string; closed: boolean }>(
       'select status, (closed_at is not null) as closed from public.trips where id = $1',
       [tripId],
     )
     expect(r.rows[0]).toEqual({ status: 'completed', closed: true })
 
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'ongoing')", [tripId]))
+    await as(ALICE, () => db.query("select public.reopen_trip($1)", [tripId]))
     r = await db.query('select status, (closed_at is not null) as closed from public.trips where id = $1', [tripId])
     expect(r.rows[0]).toEqual({ status: 'ongoing', closed: false })
   })
@@ -524,9 +524,9 @@ describe('trip lifecycle', () => {
     await as(ALICE, async () => {
       await expect(db.query("select public.set_trip_status($1, 'ongoing')", [tripId])).rejects.toThrow(/status_unchanged/)
     })
-    await as(ALICE, () => db.query("select public.set_trip_status($1, 'completed')", [tripId]))
+    await as(ALICE, () => db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [tripId]))
     await as(ALICE, async () => {
-      await expect(db.query("select public.set_trip_status($1, 'planning')", [tripId])).rejects.toThrow(/invalid_status_transition/)
+      await expect(db.query("select public.set_trip_status($1, 'planning')", [tripId])).rejects.toThrow(/use_reopen_trip/)
     })
   })
 
@@ -738,7 +738,7 @@ describe('phase 2: admin-only trip settings', () => {
   it('an invite never grants admin, and a completed trip refuses new members', async () => {
     await as(ALICE, async () => {
       await db.query("select public.set_trip_status($1, 'ongoing')", [tripId])
-      await db.query("select public.set_trip_status($1, 'completed')", [tripId])
+      await db.query("select public.close_trip($1, public.trip_ledger_fingerprint($1))", [tripId])
     })
     await as(CARA, async () => {
       await expect(db.query('select public.join_trip($1)', [code])).rejects.toThrow(/trip_completed/)
