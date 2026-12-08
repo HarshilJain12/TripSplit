@@ -1,10 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~14:45 IST by Claude Code (Phase 13: interactive guided tour on `visual-redesign` — see §15; Phase 12 V2 redesign — see §14)._
+_Last updated: 2026-12-08 ~15:05 IST by Claude Code (V2 + guided tour merged into `main` and live — see §16; Phase 13 tour — §15; Phase 12 redesign — §14)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST (lifted by the owner at ~14:20 IST for Phase 13 only — see §15).
 
 ## 1. Current state
 
+- **V2 is in production** (owner-approved, 2026-12-08 ~15:00 IST): `visual-redesign` fast-forwarded into `main` at `56a06bc` and deployed by Vercel; the live site serves the same bundle as the verified local build and the guided tour was walked through on it (§16). V1 stays recoverable from `v1-stable` / `backup/v1-stable` (§13).
 - **Phase 13 — interactive guided tour done on branch `visual-redesign`** (§15): first-visit invitation, a 10-step spotlight tour over the real UI (canvas → Timeline → Members → Expenses → Analysis), and a Help (?) button to replay it plus a controls reference. No dependency, no database change (per-user preference in `localStorage`). Typecheck, lint, **370 tests** (361 + 9 new) and build pass; walked through in headless Edge at 1440×900 and 390×844 plus edge cases. **Pushed (owner-approved, 2026-12-08 ~14:40 IST) → Vercel preview** `trip-split-git-visual-redesign-parole-jewellers.vercel.app` (Ready, commit `b26b36a`; behind Vercel login) — **the owner checked the tour there and confirmed it works.** Not merged to `main`, not in production.
 - **Phase 12 — V2 visual redesign done on branch `visual-redesign`** (§14): presentation-only "authentic travel journal" look. Typecheck, lint, **361 tests** (357 V1 + 4 new) and build pass; screenshots reviewed at 1440 px and 390 px. **Not merged to `main`, not in production.** Pushing the branch (for a Vercel preview) waits for the owner's approval.
 - **Phase 11 — V1 stable backup secured** (§13): tags `v1.0.0` and `v1-stable` and branch `backup/v1-stable` all point at **`8f42cfc`**, pushed to GitHub. Redesign work happens on **`visual-redesign`** only; production keeps deploying from `main`.
@@ -666,6 +667,8 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 
 ## 9. Readiness for submission (V1)
 
+> **Update 2026-12-08 ~15:00 IST:** production now runs **V2 + guided tour** (`main` = `56a06bc`, §16). The V1 notes below stay for history; V1 is tagged `v1-stable`.
+
 **Ready.** All P0 requirements and the 20-row edge-case matrix are verified (§7g), and the live deployment was checked after the push. **Stable V1 code commit: `8bef6d8`** (pushed, deployed, verified). The commit that records this note changes only PROGRESS.md; tag that one or `8bef6d8` as `v1.0.0`. `v1.0.0` tag and `v2-redesign` branch intentionally **not** created.
 
 - Live URL: https://trip-split-olive.vercel.app/ · Repo: https://github.com/HarshilJain12/TripSplit
@@ -835,3 +838,14 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 ### Next steps
 1. ~~Push `visual-redesign` → Vercel preview; owner smoke-test~~ — done, owner confirmed the tour works.
 2. Only with explicit approval: merge into `main` (recovery steps in §13), then smoke-test production and list the tour among the README's live extras.
+
+## 16. V2 + guided tour promoted to production (2026-12-08 ~14:55–15:05 IST)
+
+- **Owner approved** "merge and deploy" after checking the tour on the Vercel preview.
+- `git merge --ff-only visual-redesign` on `main` (no merge commit; `main` had nothing that `visual-redesign` lacked) → `main` = `56a06bc`. Before pushing, on `main`: `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ 24 files / 370 tests · `npm run build` ✅ (`index-Bqq9RX-D.js`). Only `.env.example` (placeholders) is tracked.
+- Pushed `main` and `visual-redesign` (normal push). Vercel production served the new build **21 s** later: live `index.html` → `index-Bqq9RX-D.js` (same hash as the local build); `App-D4GzHDWd.js` contains the tour strings and `create_demo_trip`.
+- **Live smoke test** (built-in browser, narrow ~350 px pane, signed in as the disposable test admin "Aman (demo)", demo trip `30b0d444…`): `/`, `/trips`, `/login`, `/signup?next=…` and a deep trip link return 200; landing shows the V2 design; the trip opens with 28 canvas nodes; the invitation appears; all 10 steps run in order across canvas → timeline → members → expenses → analysis with the expected highlights (step 9: 2, step 10: 1) and the card on screen; Finish returns to the canvas, preference `completed`, no invitation on the next page load. Money unchanged: Expenses shows ₹88,100 total and "You're owed ₹34,999.99" (same as V1). No console errors from the app.
+- README now lists the travel-journal design and the guided tour as live, with V2 screenshots; V1 screenshots are kept for comparison.
+- **Rollback (owner approval needed):** see §13 — redeploy `v1-stable` (e.g. promote the earlier production deployment in Vercel, or revert `main` to `8f42cfc` with a new commit; no force push).
+- **Not verified:** a full desktop-width pass on production (done on localhost and by the owner on the preview, same code), real phones, Firefox / Safari.
+- **Owner to do before submitting:** make sure the GitHub repository is **public** (signed out it returned 404 on 2026-12-08 ~14:45 IST); run the §6 cleanup SQL if wanted.
