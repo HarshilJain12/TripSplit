@@ -608,7 +608,6 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 
 ## 8. Known bugs / limitations / mocks
 
-- **Phase 12 (visual-redesign only): licence of the canvas backdrop image is unconfirmed.** `src/assets/journal/vintage-world-map.webp` was supplied by the owner and looks like a stock illustration. Before this branch is merged or shown publicly, the owner must confirm the licence and add the source/credit to the README (Open-source libraries section), or replace the image.
 - **Mocks: none.** Phases 9–10 known issues / limitations:
   - The demo's organiser and Riya show "default, not yet confirmed" travel dates on Members (their windows were not set through the admin flow). Cosmetic; correct for the data.
   - The demo needs an account (sign-up is instant, no e-mail confirmation). Up to 3 demo copies per user.
@@ -754,7 +753,7 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 - `src/styles/journal.css`: paper grain, canvas vignette, map sheet, Polaroid, iron nail (pure CSS), ticket + perforation, reservation slip + tag hole, memo, ink stamp, journal page with stitched binding, vehicle label. No per-node filters.
 
 ### Assets (all original, in the repo, nothing fetched)
-- Canvas backdrop (8 Dec, final): the owner's own vintage world-map image is used directly, at the owner's request after rejecting the hand-drawn versions — `src/assets/journal/vintage-world-map.webp` (2000×667, 310 KB), fixed behind the canvas with `background-size: cover` (on a 1440×700 canvas about 15% of each side is cropped, so its corner ornaments are partly hidden). **Licence: third-party image, source unknown — the owner must confirm the licence and add the credit to the README before submission (see Known issues).** The earlier attempts the same day were removed: handmade-paper texture (reverted, 5505204), fictional island map, hand-inked SVG world map + parchment + ornaments + `WorldMapLayer`, and the canvas compass rose (the image has its own). `grain.svg` (paper grain), `hero-canvas.jpg` (a real screenshot of the redesigned demo-trip canvas, used on the landing page).
+- `src/assets/journal/map-tile.svg` (seamless decorative map: graticule, contours, river, dotted road — no real geography), `grain.svg` (paper grain; 8 Dec: after trying a handmade-paper texture, a fictional island map, a hand-inked SVG world map on parchment, and the owner's own vintage world-map image, the owner chose to keep this original simple, minimalist canvas background, restored exactly as at 7645195), `hero-canvas.jpg` (a real screenshot of the redesigned demo-trip canvas, used on the landing page).
 - `src/features/route/journalArt.tsx`: 7 generic scenes (mountains, urban, coastal, rural, forest, heritage, journey road — no landmarks), 8 vehicle sketches (train, car, bus, scooter, plane, metro, footprints, undecided), compass rose.
 - `src/features/route/journalScene.ts` (+ 4 tests): scene from generic words in the group / stop names, then stop subtypes, else the road; stable tilt from an id; "DAY 02 · 16 DEC" → "Day 02 / 16 December"; Roman numerals.
 
