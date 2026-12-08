@@ -119,7 +119,7 @@ The report charts are hand-written SVG/CSS.
 
 ```
 src/domain/      pure TypeScript: money, splits, ledger and balances, settlement, report, eligibility, route, timing (no React or Supabase)
-src/features/    UI by feature: auth, trips, workspace, route canvas, expenses, report
+src/features/    UI by feature: auth, trips, workspace, route canvas, expenses, report, guided tour
 src/services/    Supabase data access
 src/ui/          design-system components     src/styles/tokens.css  design tokens
 supabase/migrations/   schema, Row-Level Security, RPCs (0001–0011)
@@ -189,7 +189,7 @@ app so deep links work.
   problem statement's edge cases (late joiner, early leaver, selected members only, payer in the split, remainders, exact-sum mismatch,
   circular debts, simultaneous edits, inserting a stop, changing a leg's mode, prepaid packages, estimates, deleting a stop with expenses,
   rotated invite codes, admin override, closing / reopening / re-closing, and outsider access): **27/27 passed**. The details are in
-  [PROGRESS.md](PROGRESS.md).
+  [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Limitations
 
@@ -211,5 +211,5 @@ ours), zod, lucide-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/i
 self-hosted via Fontsource. No chart library. All V2 illustrations (scenes, vehicles, compass, map paper) are original SVG drawn for
 TripSplit; no external images are fetched.
 
-Project documents: [PROJECT_PLAN.md](PROJECT_PLAN.md) (specification) · [AGENTS.md](AGENTS.md) (engineering rules) ·
-[PROGRESS.md](PROGRESS.md) (state, test results, known issues) · [docs/DATABASE.md](docs/DATABASE.md) (schema and security).
+Project documents (in `docs/`): [PROJECT_PLAN.md](docs/PROJECT_PLAN.md) (specification) · [AGENTS.md](docs/AGENTS.md) (engineering rules) ·
+[PROGRESS.md](docs/PROGRESS.md) (state, test results, known issues) · [docs/DATABASE.md](docs/DATABASE.md) (schema and security).

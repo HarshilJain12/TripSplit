@@ -1,6 +1,6 @@
 # AGENTS.md — Standing instructions for any coding agent on TripSplit
 
-You may be Claude Code, Codex or another agent. You will not have the original conversation. **Everything you need is in the three root documents.**
+You may be Claude Code, Codex or another agent. You will not have the original conversation. **Everything you need is in the three project documents in `docs/` (`PROJECT_PLAN.md`, `AGENTS.md`, `PROGRESS.md`; moved from the repo root on 8 Dec so only the README sits there).**
 
 ## 0. Read order and precedence
 1. `PROJECT_PLAN.md` — what we are building and why (authoritative spec, tags `[PS]` `[AGREED]` `[PROPOSED]`).
@@ -90,7 +90,7 @@ Before you write code: read `PROGRESS.md` "Current state" and "Next steps", then
 - Installed 2026-12-07 via winget with the owner's approval: **Node v26.14.0, npm 11.21.3, Git 2.56.1**. Python is not installed (not needed). If `node`/`git` are "not found" in an already-open shell, refresh PATH: `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
 - Git identity is configured **repo-locally** (not global) with the owner's GitHub email; `user.name` is pending from the owner — do not guess one. Local repo is on `main`; no remote yet.
 - Scratch/temporary files go in the session scratchpad, not the repo.
-- No agent memory is used on this project; all continuity lives in the three root documents.
+- No agent memory is used on this project; all continuity lives in the three project documents in `docs/`.
 
 ### Commands (Phase 1, confirmed)
 ```powershell
