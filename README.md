@@ -18,6 +18,15 @@ Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *T
 > [opened group](docs/screenshots/v2-canvas-expanded-group.jpg) · [landing](docs/screenshots/v2-landing.jpg) ·
 > [my trips](docs/screenshots/v2-trips.jpg) · [timeline](docs/screenshots/v2-timeline.jpg) · [expenses](docs/screenshots/v2-expenses.jpg) ·
 > [members](docs/screenshots/v2-members.jpg) · [analysis](docs/screenshots/v2-analysis.jpg) · [mobile](docs/screenshots/v2-mobile-canvas.jpg).
+>
+> **Guided tour (V2 branch only, not on the live site yet).** On the first trip you open, TripSplit asks "Every journey starts
+> somewhere." and offers a one-minute, 10-step spotlight tour of the real interface: chapters, moving around the canvas, adding and
+> inserting stops, location groups, transport, stop details, Timeline, Members, Expenses and Analysis. It moves between the views by
+> itself, adapts when something is missing (for example no location group yet, or a read-only trip), never saves anything, and
+> brings you back where you started. Keyboard: ← / → for Back / Next, Esc to close. Your answer is remembered per user in this
+> browser; the **?** button in the header replays it and lists the basic controls. No extra library.
+> Screenshots: [invitation](docs/screenshots/v2-tour-invite.jpg) · [a tour step](docs/screenshots/v2-tour-step.jpg) ·
+> [on a phone](docs/screenshots/v2-tour-mobile.jpg).
 
 ## Try it in two minutes
 

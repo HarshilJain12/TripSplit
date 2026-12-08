@@ -4,6 +4,7 @@ import { AccountControls } from '@/features/auth/AccountControls'
 import { useExpenses } from '@/features/expenses/expensesContext'
 import { returnDestination, STATUS_LABEL } from '@/features/trips/display'
 import { SyncIndicator } from '@/features/workspace/SyncIndicator'
+import { HelpButton } from '@/features/tour/HelpDialog'
 import { useTripWorkspace } from '@/features/workspace/workspaceContext'
 import { formatDateRange } from '@/lib/format'
 import { buttonClass } from '@/ui/buttonStyles'
@@ -57,7 +58,7 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
         <div className="col-start-3 row-start-1 flex shrink-0 items-center justify-end gap-1 sm:row-span-2 sm:gap-1.5">
           {/* Global quick-add: one tap from any view, in the header so it never covers the canvas. */}
           {canRecord && (
-            <button type="button" onClick={() => openForm({ mode: 'create' })} className={buttonClass('primary', 'px-3 ' + PHONE_ICON)}>
+            <button type="button" data-tour="add-expense" onClick={() => openForm({ mode: 'create' })} className={buttonClass('primary', 'px-3 ' + PHONE_ICON)}>
               <Plus className="size-4" aria-hidden="true" />
               <span className="hidden sm:inline">Add expense</span>
               <span className="sr-only sm:hidden">Add expense</span>
@@ -65,7 +66,7 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
           )}
           {/* A completed trip can't be joined, so inviting is not offered there. */}
           {trip.status !== 'completed' && (
-            <button type="button" onClick={onInvite} className={buttonClass(canRecord ? 'secondary' : 'primary', 'px-3 ' + PHONE_ICON)}>
+            <button type="button" data-tour="invite" onClick={onInvite} className={buttonClass(canRecord ? 'secondary' : 'primary', 'px-3 ' + PHONE_ICON)}>
               <UserPlus className="size-4" aria-hidden="true" />
               <span className="hidden lg:inline">Invite friends</span>
               <span className="sr-only lg:hidden">Invite friends</span>
@@ -77,10 +78,12 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
               <span className="hidden xl:inline">Settings</span>
             </Link>
           )}
+          {/* On phones Help sits at the end of the summary line so the trip name keeps its room. */}
+          <HelpButton className="max-sm:hidden" />
           <AccountControls compact />
         </div>
 
-        <p className="col-span-3 flex min-w-0 items-center gap-x-3 overflow-hidden whitespace-nowrap text-xs text-ink-muted sm:col-span-1 sm:col-start-2 sm:flex-wrap sm:whitespace-normal sm:text-sm">
+        <p className="col-span-2 flex min-w-0 items-center gap-x-3 overflow-hidden whitespace-nowrap text-xs text-ink-muted sm:col-span-1 sm:col-start-2 sm:flex-wrap sm:whitespace-normal sm:text-sm">
           <span className="order-4 truncate text-ink sm:order-1" title={route}>
             {route}
           </span>
@@ -96,6 +99,7 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
             <SyncIndicator />
           </span>
         </p>
+        <HelpButton className="col-start-3 row-start-2 -my-2.5 justify-self-end sm:hidden" />
       </div>
 
       <nav
@@ -106,6 +110,7 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
           <NavLink
             key={label}
             to={to}
+            data-tour={`tab-${label.toLowerCase()}`}
             end={end}
             className={({ isActive }) =>
               'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-semibold ' +

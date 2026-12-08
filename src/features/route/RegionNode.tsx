@@ -25,12 +25,13 @@ function RegionNodeView({ data }: NodeProps<RegionFlowNode>) {
   return (
     <div
       className="relative size-full rounded-sm border border-dashed"
+      data-tour="region"
       style={{ borderColor: c.line, background: c.wash }}
       role="group"
       aria-label={`Chapter ${c.n}, ${label.title} — ${data.count} ${data.count === 1 ? 'stop' : 'stops'}`}
     >
       {/* The chapter title is written just above its page, so day dividers inside never cover it. */}
-      <div className="absolute bottom-full left-1 flex items-end gap-3 whitespace-nowrap pb-2" aria-hidden="true">
+      <div className="absolute bottom-full left-1 flex items-end gap-3 whitespace-nowrap pb-2" aria-hidden="true" data-tour-part>
         <div>
           <p className="chapter text-[0.8125rem] leading-none" style={{ color: c.ink }}>
             Chapter {roman(c.n)}

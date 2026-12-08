@@ -40,6 +40,7 @@ function GroupContainerView({ data, selected }: NodeProps<GroupFlowNode>) {
   return (
     <div
       role="group"
+      data-tour="group"
       aria-label={`${group.name}, location group with ${summary(data)}`}
       className={'journal-page relative size-full rounded-sm ' + (selected ? 'outline-2 outline-offset-2 outline-terracotta' : '')}
     >
@@ -79,7 +80,7 @@ function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
   const { group } = data
   const tilt = tiltFor(group.id, 2.4)
   return (
-    <div className="relative size-full" data-group-id={group.id}>
+    <div className="relative size-full" data-group-id={group.id} data-tour="group">
       <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
       <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
       <div

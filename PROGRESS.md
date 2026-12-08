@@ -1,10 +1,11 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~13:15 IST by Claude Code (Phase 12: V2 "travel journal" redesign on `visual-redesign` — see §14)._
-Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
+_Last updated: 2026-12-08 ~14:45 IST by Claude Code (Phase 13: interactive guided tour on `visual-redesign` — see §15; Phase 12 V2 redesign — see §14)._
+Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST (lifted by the owner at ~14:20 IST for Phase 13 only — see §15).
 
 ## 1. Current state
 
+- **Phase 13 — interactive guided tour done on branch `visual-redesign`** (§15): first-visit invitation, a 10-step spotlight tour over the real UI (canvas → Timeline → Members → Expenses → Analysis), and a Help (?) button to replay it plus a controls reference. No dependency, no database change (per-user preference in `localStorage`). Typecheck, lint, **370 tests** (361 + 9 new) and build pass; walked through in headless Edge at 1440×900 and 390×844 plus edge cases. **Not merged to `main`, not in production, not pushed yet.**
 - **Phase 12 — V2 visual redesign done on branch `visual-redesign`** (§14): presentation-only "authentic travel journal" look. Typecheck, lint, **361 tests** (357 V1 + 4 new) and build pass; screenshots reviewed at 1440 px and 390 px. **Not merged to `main`, not in production.** Pushing the branch (for a Vercel preview) waits for the owner's approval.
 - **Phase 11 — V1 stable backup secured** (§13): tags `v1.0.0` and `v1-stable` and branch `backup/v1-stable` all point at **`8f42cfc`**, pushed to GitHub. Redesign work happens on **`visual-redesign`** only; production keeps deploying from `main`.
 - **Phases 9–10 (V1 polish, demo, final verification) are done** locally (typecheck, lint, **357 tests**, build) **and against the hosted project** (migration **0011 + `supabase/seed/demo_companions.sql` applied by the owner**, `verify_security.sql` incl. new checks 115–118c passed (owner-run, companions present so 118–118c ran); **27/27 consolidated live API checks** covering the whole edge-case matrix; demo trip created on the hosted API and inspected in the browser; 320 / 375 / 390 / 768 px sweep). See §4g and §7g, and the **PS compliance checklist in §7g**.
@@ -391,6 +392,9 @@ Membership is enforced by RLS: a non-member (or unknown id) gets the "Trip not f
 | 2026-12-08 | **Phase 9:** "Invite friends" removed from the header of completed trips (the dialog already explained joins are refused). | Decided |
 | 2026-12-08 | **Phase 9:** the allocation DELETE-guard change was left out of 0011 (test-data cleanup only; documented). | Decided |
 | 2026-12-08 | **Phase 8:** the day-by-day chart buckets by **payment date** (`occurred_at`), so advance bookings appear under "Before the trip" rather than on the day of use. | Decided |
+| 2026-12-08 14:20 | **Phase 13:** the owner lifted the 14:00 IST feature freeze (a project rule from PROJECT_PLAN R1, not a competition rule) to add the guided tour on `visual-redesign`. | Owner |
+| 2026-12-08 14:25 | **Phase 13:** custom tour engine (SVG mask + positioned card, ~340 lines) instead of a tour library — no new dependency, matches the journal styling, and can follow React Flow nodes as the canvas moves. | Decided |
+| 2026-12-08 14:25 | **Phase 13:** "seen the tour" stored per user **in `localStorage`** (`tripsplit:tour:v1:<userId>`), not in the database — the spec allowed it and it avoids a migration on the day of submission. | Decided |
 
 ## 6. Verification walkthrough and test-data cleanup
 
@@ -794,3 +798,39 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 1. Owner: approve pushing `visual-redesign` → Vercel builds a **preview** URL (production stays on `main` / V1).
 2. Smoke-test the preview on a phone and in a second browser.
 3. Only with explicit approval: merge into `main` (recovery steps in §13).
+
+## 15. Phase 13 — interactive guided tour (branch `visual-redesign`, 2026-12-08 ~14:20–14:45 IST)
+
+**Scope:** onboarding only. No migration, no RPC/RLS change, no change to `src/domain`, no new dependency. The tour never saves anything: it only moves between views and pans / zooms the canvas.
+
+### What it does
+- **Invitation** on the first trip a user opens: "Every journey starts somewhere." — *Take me on a tour* / *I'll explore on my own* (journal dialog with the compass rose). Either answer (or closing it) is remembered per user and the invitation never comes back.
+- **Spotlight tour, 10 steps (~60–90 s):** (1) chapters, (2) zoom / fit / Auto Arrange, (3) add and insert stops, (4) location groups, (5) transport connections, (6) stop details, (7) Timeline, (8) Members + Invite, (9) Expenses + Add expense, (10) Analysis and settling up. A dimmed overlay with a mustard outline around the real element(s); the card shows "Step N of 10", title, text, **Back / Next (Finish) / Skip tour** and a close ×.
+- **Moves between views** (canvas → timeline → members → expenses → analysis) with `replace` navigation and **returns to the view it started from** at the end, on Skip, × or Esc.
+- **Canvas steps:** step 1 fits the whole journey; steps 3–6 centre the highlighted element at a readable zoom (only the view changes; nothing is written).
+- **Context-aware fallbacks:** each step has variants. E.g. no location group → points to *Add location group*; viewer / completed trip → a short note explaining who can add stops; no matching element at all → a centred card. Elements are found by stable `data-tour` attributes.
+- **Help (?)** in the header (also on phones): *Restart guided tour* and a "Basic controls" reference (pan, zoom, tidy, insert, details, jump, record an expense).
+- **Accessibility:** `role="dialog"` with labelled title / body; focus moves to the card and returns afterwards; Tab stays inside the card; ← / → for Back / Next; Esc closes; the overlay blocks the app so nothing can be changed by accident; transitions and canvas animation off with `prefers-reduced-motion`; card size and placement adapt to 390 px (never covers the highlighted tab).
+
+### Files
+- New: `src/features/tour/` — `tourSteps.ts` (steps, variants, view ↔ path), `tourPrefs.ts` (per-user preference), `tourContext.ts`, `TourProvider.tsx` (state, navigation, invite), `GuidedTour.tsx` (overlay, measuring, card placement, keyboard), `TourInvite.tsx`, `HelpDialog.tsx`, `tour.test.ts` (9 tests).
+- Touched (attributes / wiring only): `TripWorkspaceLayout.tsx` (wraps the workspace in the provider), `WorkspaceHeader.tsx` (Help button, `data-tour` on tabs / Add expense / Invite), `TravelCanvas.tsx` (`data-tour` on toolbar + listens for the tour's fit / focus events), `RegionNode.tsx`, `GroupNode.tsx`, `StopNode.tsx`, `LegEdge.tsx` (`data-tour` only).
+
+### Verification (2026-12-08 ~14:30–14:40 IST, this machine)
+- `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **24 files / 370 tests** · `npm run build` ✅.
+- Headless Edge via CDP against the local dev server, signed in as disposable test users (no real user data):
+  - **Desktop 1440×900, demo trip (admin):** invitation → all 10 steps highlight real elements, cross-view navigation, Back, Finish returns to the canvas; preference `started` → `completed`; no invitation after reload; no page errors.
+  - **Mobile 390×844, same trip:** all 10 steps — card fully on screen, focus inside the card, the highlighted bottom tab / header button stays visible (steps 8–9 re-checked after a placement fix).
+  - **Edge cases (viewer on a completed trip with no groups):** *I'll explore on my own* saves `dismissed`, no invitation on another view; Help → Restart starts at step 1 on the canvas; steps 3–4 fall back to text-only cards; ← / → work; Esc closes and returns to Timeline (where it was started).
+- Screenshots: `docs/screenshots/v2-tour-invite.jpg`, `v2-tour-step.jpg`, `v2-tour-mobile.jpg`.
+- **Not verified:** real touch devices, Firefox / Safari, a screen-reader pass, the Vercel preview (not pushed), reduced-motion in a real browser setting (code path only).
+
+### Limitations
+- The "already seen" flag is per browser (`localStorage`), so a user on a new device is invited once more.
+- Step count is always 10; a missing element shows a fallback note rather than skipping the step.
+- The tour changes the canvas view (fit / zoom) and does not restore the previous zoom afterwards.
+- Elements are re-measured every animation frame while the tour is open (cheap: a handful of `getBoundingClientRect` calls).
+
+### Next steps
+1. Owner: approve pushing `visual-redesign` → Vercel preview; smoke-test the tour there on a phone.
+2. Only with explicit approval: merge into `main` (recovery steps in §13).

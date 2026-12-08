@@ -39,6 +39,7 @@ import { useRouteSpend } from '@/features/expenses/routeSpend'
 import { StopNode, type StopFlowNode } from './StopNode'
 import { CompassRose } from './journalArt'
 import { inferScene } from './journalScene'
+import { FIT_CANVAS_EVENT, FOCUS_CANVAS_EVENT, type CanvasFocus } from '@/features/tour/tourSteps'
 
 const nodeTypes: NodeTypes = { stop: StopNode, region: RegionNode, groupBox: GroupContainerNode, groupCard: GroupCardNode, dayMarker: DayMarkerNode }
 
@@ -344,6 +345,31 @@ function CanvasBody({
     if (box) void rf.fitBounds(boundsOf([{ ...box.position, width: box.width, height: box.height }])!, { padding: '8%', duration: 400 })
   }
 
+  // The guided tour asks to frame the whole journey (a view change only; nothing is saved).
+  useEffect(() => {
+    const fit = () => {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: still ? 0 : 400 })
+    }
+    // …or to bring one item to the middle at a readable size (at most 90%, and never so big it
+    // fills more than ~60% of the canvas).
+    const focus = (e: Event) => {
+      const d = (e as CustomEvent<CanvasFocus>).detail
+      if (!d) return
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const z = rf.getZoom()
+      const zoom = Math.max(0.3, Math.min(0.9, (z * 0.6 * d.frameW) / Math.max(d.w, 1), (z * 0.6 * d.frameH) / Math.max(d.h, 1)))
+      const p = rf.screenToFlowPosition({ x: d.x, y: d.y })
+      void rf.setCenter(p.x, p.y, { zoom, duration: still ? 0 : 400 })
+    }
+    window.addEventListener(FIT_CANVAS_EVENT, fit)
+    window.addEventListener(FOCUS_CANVAS_EVENT, focus)
+    return () => {
+      window.removeEventListener(FIT_CANVAS_EVENT, fit)
+      window.removeEventListener(FOCUS_CANVAS_EVENT, focus)
+    }
+  }, [rf])
+
   const groupIds = useMemo(() => [...model.groupById.keys()], [model])
   const warnedStops = model.stops.filter((st) => warnings.stops.has(st.id))
   const warnedLegs = model.stops.map((st) => model.legAfter.get(st.id)).filter((l) => !!l && warnings.legs.has(l.id))
@@ -392,6 +418,7 @@ function CanvasBody({
             <>
               <button
                 type="button"
+                data-tour="add-stop"
                 onClick={onAddStop}
                 disabled={busy}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-forest px-3 text-sm font-semibold text-paper hover:bg-forest-deep disabled:opacity-60"
@@ -400,6 +427,7 @@ function CanvasBody({
               </button>
               <button
                 type="button"
+                data-tour="add-group"
                 onClick={onAddGroup}
                 disabled={busy}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-terracotta/60 bg-surface px-3 text-sm font-semibold text-terracotta-deep hover:bg-terracotta/10 disabled:opacity-60"
@@ -408,7 +436,7 @@ function CanvasBody({
               </button>
             </>
           )}
-          <nav aria-label="Jump to a chapter or place" className="flex items-center gap-1">
+          <nav aria-label="Jump to a chapter or place" data-tour="chapters" className="flex items-center gap-1">
             <span className="mr-1 hidden text-xs font-semibold uppercase tracking-wider text-ink-muted sm:inline">Jump to</span>
             {(['departure', 'exploration', 'return'] as const).map((s) => (
               <button key={s} type="button" onClick={() => jumpTo(s)} className={toolBtn}>
@@ -505,7 +533,7 @@ function CanvasBody({
               ariaLabel="Overview of the whole journey"
             />
             <Panel position="bottom-left">
-              <div role="group" aria-label="Zoom" className="flex items-center rounded-md border border-line-strong bg-surface shadow-card">
+              <div role="group" aria-label="Zoom" data-tour="zoom-controls" className="flex items-center rounded-md border border-line-strong bg-surface shadow-card">
                 <button
                   type="button"
                   onClick={() => void rf.zoomOut({ duration: 200 })}
@@ -561,6 +589,7 @@ function CanvasBody({
                   }
                   title="Put every stop and group back in its automatic place. Your itinerary is not changed."
                   aria-label="Auto Arrange"
+                  data-tour="auto-arrange"
                   className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-sm font-semibold text-forest shadow-card hover:bg-forest/10 disabled:opacity-60"
                 >
                   <LayoutGrid className="size-4" aria-hidden="true" /> <span className="hidden min-[400px]:inline">Auto Arrange</span>

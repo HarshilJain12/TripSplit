@@ -168,6 +168,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
         {/* Mode badge (the vehicle): opens this connection's details. */}
         <button
           type="button"
+          data-tour="leg"
           onClick={() => onSelectLeg(leg.id)}
           aria-label={`Connection from ${fromName} to ${toName}: ${modeLabel(leg.mode)}. Open details`}
           title={unspecified ? 'Select transport' : modeLabel(leg.mode)}
@@ -237,6 +238,7 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
           <button
             type="button"
             disabled={busy}
+            data-tour="insert-stop"
             onClick={() => onInsertAfter(leg.from_stop_id)}
             aria-label={`Insert a stop between ${fromName} and ${toName}`}
             title="Insert a stop here"

@@ -65,7 +65,7 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
   const tilt = type === 'activity' ? tiltFor(stop.id, 1.4) : 0
 
   return (
-    <div className="relative size-full" data-stop-id={stop.id} data-category={type}>
+    <div className="relative size-full" data-stop-id={stop.id} data-category={type} data-tour="stop">
       <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
       <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
       <div

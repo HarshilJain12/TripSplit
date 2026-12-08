@@ -8,6 +8,7 @@ import { InviteDialog } from '@/features/workspace/InviteDialog'
 import { useWorkspaceData } from '@/features/workspace/useWorkspaceData'
 import { WorkspaceHeader } from '@/features/workspace/WorkspaceHeader'
 import { WorkspaceContext, type WorkspaceContextValue } from '@/features/workspace/workspaceContext'
+import { TourProvider } from '@/features/tour/TourProvider'
 import { isUuid } from '@/lib/format'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -77,13 +78,16 @@ function Workspace({ tripId }: { tripId: string }) {
           header's quick-add read the same live data (no reload when switching views). */}
       <RouteProvider>
         <ExpensesProvider>
-          <div className="flex h-dvh flex-col">
-            <WorkspaceHeader onInvite={() => setInviteOpen(true)} />
-            {/* The shell stays mounted while views change; only <Outlet/> swaps. */}
-            <main className="min-h-0 flex-1 overflow-auto pb-16 md:pb-0">
-              <Outlet />
-            </main>
-          </div>
+          {/* Optional guided tour (first-visit invitation + replay from Help). Navigates and highlights only. */}
+          <TourProvider tripId={tripId} userId={user?.id ?? 'anonymous'}>
+            <div className="flex h-dvh flex-col">
+              <WorkspaceHeader onInvite={() => setInviteOpen(true)} />
+              {/* The shell stays mounted while views change; only <Outlet/> swaps. */}
+              <main className="min-h-0 flex-1 overflow-auto pb-16 md:pb-0">
+                <Outlet />
+              </main>
+            </div>
+          </TourProvider>
           <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
         </ExpensesProvider>
       </RouteProvider>
