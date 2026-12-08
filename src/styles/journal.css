@@ -18,9 +18,9 @@
     background-color: var(--color-paper);
     background-image:
       url('../assets/journal/grain.svg'),
-      radial-gradient(ellipse at 50% 45%, rgb(250 240 215 / 0.55), transparent 65%),
-      radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(150 112 70 / 0.18) 100%);
-    box-shadow: inset 0 0 120px rgb(121 86 60 / 0.3);
+      radial-gradient(ellipse at 50% 45%, rgb(255 244 214 / 0.6), transparent 65%),
+      radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(166 110 50 / 0.24) 100%);
+    box-shadow: inset 0 0 130px rgb(138 90 52 / 0.38);
   }
 
   /* Map lines that pan/zoom with the canvas (drawn in the viewport portal). */
@@ -79,7 +79,7 @@
     width: 14px;
     height: 14px;
     border-radius: 9999px;
-    background: radial-gradient(circle at 34% 30%, #f6e5ad 0 12%, #c9a55a 38%, #8c7544 72%, #5c4a24 100%);
+    background: radial-gradient(circle at 34% 30%, #fff1bd 0 12%, #e0b04a 38%, #a07a2c 72%, #5e4413 100%);
     box-shadow:
       0 0 0 0.5px rgb(60 44 20 / 0.6),
       2px 3px 2px -1px rgb(58 40 24 / 0.45);
@@ -105,15 +105,15 @@
   /* ---- Stop ephemera ------------------------------------------------------ */
   /* Transit: a ticket / boarding pass with a perforated stub on the right. */
   .ticket {
-    background-color: #e7ebe6;
-    background-image: linear-gradient(to bottom, rgb(109 130 149 / 0.2) 0 18px, transparent 18px);
+    background-color: #dfecf5;
+    background-image: linear-gradient(to bottom, rgb(79 132 171 / 0.32) 0 18px, transparent 18px);
   }
   .ticket-perf {
     position: absolute;
     top: 0;
     bottom: 0;
     right: 34px;
-    border-left: 1.5px dashed rgb(68 89 106 / 0.45);
+    border-left: 1.5px dashed rgb(44 90 124 / 0.55);
     pointer-events: none;
   }
   .ticket-perf::before,
@@ -125,7 +125,7 @@
     height: 11px;
     border-radius: 9999px;
     background: var(--color-paper);
-    box-shadow: inset 0 0 0 1px rgb(68 89 106 / 0.35);
+    box-shadow: inset 0 0 0 1px rgb(44 90 124 / 0.45);
   }
   .ticket-perf::before {
     top: -6px;
@@ -136,8 +136,8 @@
 
   /* Accommodation: an ochre reservation slip / luggage tag. */
   .slip {
-    background-color: #f5e6c4;
-    background-image: linear-gradient(to bottom, rgb(196 161 90 / 0.55) 0 5px, transparent 5px);
+    background-color: #fae3ad;
+    background-image: linear-gradient(to bottom, rgb(220 166 60 / 0.9) 0 5px, transparent 5px);
   }
   .tag-hole {
     position: absolute;
@@ -153,19 +153,16 @@
 
   /* Activity: a pinned memo note. */
   .memo {
-    background-color: #fbf3e0;
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 17px,
-      rgb(69 89 106 / 0.1) 17px,
-      rgb(69 89 106 / 0.1) 18px
-    );
+    background-color: #fff8e6;
+    background-image:
+      linear-gradient(to right, transparent 0 6px, rgb(185 82 44 / 0.3) 6px 7px, transparent 7px),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 17px, rgb(44 88 120 / 0.16) 17px, rgb(44 88 120 / 0.16) 18px);
   }
 
   /* Place (start / destination / return). */
   .place-card {
-    background-color: #f6e7d9;
+    background-color: #fbe0d0;
+    background-image: linear-gradient(to bottom, rgb(185 82 44 / 0.75) 0 4px, transparent 4px);
   }
 
   /* Shared paper card edge + shadow for all ephemera. */
@@ -184,7 +181,7 @@
 
   /* A small framed sketch ("mini photo") on a stop card. */
   .mini-photo {
-    background: #efe3c8;
+    background: #f6e4bd;
     border: 2px solid #fffaf0;
     box-shadow: 0 0 0 1px rgb(121 86 60 / 0.3), 1px 2px 3px rgb(58 40 24 / 0.3);
   }
@@ -201,7 +198,7 @@
 
   /* Opened journal page (an expanded location group). */
   .journal-page {
-    background-color: rgb(250 242 224 / 0.82);
+    background-color: rgb(253 245 226 / 0.9);
     background-image: url('../assets/journal/grain.svg');
     border: 1px solid rgb(121 86 60 / 0.35);
     box-shadow:

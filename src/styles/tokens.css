@@ -1,5 +1,5 @@
 /*
- * TripSplit design tokens — V2 "authentic travel journal" (~40% app / ~60% journal).
+ * TripSplit design tokens — V2 "authentic travel journal" (~40% app / ~60% journal), vivid print palette.
  * Tailwind v4 turns every --color-*, --font-*, --radius-*, --shadow-* below into
  * both CSS variables and utilities (bg-paper, text-ink-muted, rounded-md, shadow-card…).
  *
@@ -9,42 +9,42 @@
  *   mustard     = antique brass             — highlights, pins
  *   slate       = faded blue (transit)      olive = faded green
  *
- * Contrast (against parchment paper #ECDFC3 / photo paper #F8EFDC):
- *   ink #4A3828 ............ ~8.3:1 / ~9.5:1  body text
- *   ink-muted #6B5640 ...... ~4.9:1 / ~5.6:1  secondary text
- *   forest #3F5568 ......... ~6.3:1 / ~7.2:1  links; photo-paper text on it ~7:1
- *   terracotta-deep #8A4631  ~5.4:1 / ~6.2:1  small accent text
- *   terracotta #A45C43 ..... ~4.1:1           large text / stamps / borders only
- *   mustard-deep #6E5520 ... ~5.6:1           brass as text
+ * Contrast (computed; parchment #F0DDB5 / photo paper #FCF4E3):
+ *   ink #3D2A1B ............ 10.2:1             body text
+ *   ink-muted #654C35 ...... 6.0:1 / 7.3:1      secondary text (6.3+ on tickets and slips)
+ *   forest #2C5878 ......... 5.7:1; paper text on it 6.9:1   links, primary buttons
+ *   terracotta-deep #93391B  5.5:1              small accent text
+ *   terracotta #B9522C ..... large text / stamps / borders only
+ *   mustard-deep #73530F ... 5.6:1 on slips     brass as text
  */
 @theme {
   /* --- Surfaces --------------------------------------------------------- */
-  --color-paper: #ecdfc3;          /* aged parchment (page) */
-  --color-paper-deep: #e2d0aa;     /* older paper, hover, wells */
-  --color-surface: #f8efdc;        /* photograph paper: cards, inputs */
-  --color-line: #d6c39e;           /* pencil rules */
-  --color-line-strong: #b39b78;    /* faded sand: borders */
+  --color-paper: #f0ddb5;          /* aged parchment (page) */
+  --color-paper-deep: #e6cc98;     /* older paper, hover, wells */
+  --color-surface: #fcf4e3;        /* photograph paper: cards, inputs */
+  --color-line: #dcc496;           /* pencil rules */
+  --color-line-strong: #b8955c;    /* faded sand: borders */
 
   /* --- Brand accents ---------------------------------------------------- */
-  --color-forest: #3f5568;         /* route ink (primary) */
-  --color-forest-deep: #2e3f4f;
-  --color-terracotta: #a45c43;     /* passport-stamp red */
-  --color-terracotta-deep: #8a4631;
-  --color-mustard: #c4a15a;        /* antique brass highlight (decorative) */
-  --color-mustard-deep: #6e5520;
-  --color-slate: #6d8295;          /* dusty blue (transit) */
-  --color-slate-deep: #44596a;
-  --color-olive: #6d7657;          /* faded green */
-  --color-olive-deep: #4f5740;
-  --color-leather: #79563c;
-  --color-brass: #8c7544;
+  --color-forest: #2c5878;         /* route ink (primary) */
+  --color-forest-deep: #1f4260;
+  --color-terracotta: #b9522c;     /* passport-stamp red */
+  --color-terracotta-deep: #93391b;
+  --color-mustard: #dca63c;        /* antique brass highlight (decorative) */
+  --color-mustard-deep: #73530f;
+  --color-slate: #4f84ab;          /* dusty blue (transit) */
+  --color-slate-deep: #2c5a7c;
+  --color-olive: #6b8a35;          /* faded green */
+  --color-olive-deep: #4b6324;
+  --color-leather: #8a5a34;
+  --color-brass: #9a7a35;
 
   /* --- Text ------------------------------------------------------------- */
-  --color-ink: #4a3828;            /* vintage ink */
-  --color-ink-muted: #6b5640;
+  --color-ink: #3d2a1b;            /* vintage ink */
+  --color-ink-muted: #654c35;
 
   /* --- State colours ---------------------------------------------------- */
-  --color-danger: #9b3a2a;
+  --color-danger: #a1301c;
   --color-danger-soft: #f2dccd;
   --color-success-soft: #e3e2c8;
   --color-info-soft: #efe0b8;

@@ -9,9 +9,9 @@ export type RegionFlowNode = Node<RegionNodeData, 'region'>
 
 /** Each chapter gets its own faded ink so the journey doesn't read as one brown band. */
 const CHAPTER: Record<RouteSection, { n: number; line: string; ink: string; wash: string; note: string }> = {
-  departure: { n: 1, line: 'rgb(69 89 106 / 0.38)', ink: '#3f5568', wash: 'rgb(109 130 149 / 0.045)', note: 'The journey begins.' },
-  exploration: { n: 2, line: 'rgb(109 118 87 / 0.42)', ink: '#4f5740', wash: 'rgb(109 118 87 / 0.045)', note: 'Collecting moments.' },
-  return: { n: 3, line: 'rgb(164 92 67 / 0.38)', ink: '#8a4631', wash: 'rgb(164 92 67 / 0.04)', note: 'The road back home.' },
+  departure: { n: 1, line: 'rgb(44 90 124 / 0.5)', ink: '#2c5a7c', wash: 'rgb(79 132 171 / 0.07)', note: 'The journey begins.' },
+  exploration: { n: 2, line: 'rgb(75 99 36 / 0.5)', ink: '#4b6324', wash: 'rgb(64 140 112 / 0.065)', note: 'Collecting moments.' },
+  return: { n: 3, line: 'rgb(147 57 27 / 0.45)', ink: '#93391b', wash: 'rgb(200 90 60 / 0.06)', note: 'The road back home.' },
 }
 
 /**

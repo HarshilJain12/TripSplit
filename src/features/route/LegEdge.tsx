@@ -37,9 +37,9 @@ export type LegFlowEdge = Edge<LegEdgeData, 'leg'>
 type Layer = { stroke: string; width: number; dash?: string; cap?: 'round' | 'butt'; opacity?: number }
 
 /** Parchment: the gap between rails / road markings shows the page through. */
-const PAPER = '#ECDFC3'
+const PAPER = '#F0DDB5'
 /** A selected route is re-inked in stamp red. */
-const SELECTED = '#8a4631'
+const SELECTED = '#b9522c'
 
 /**
  * Mode-specific line styling built from a few stacked SVG strokes on ONE path,
@@ -56,34 +56,34 @@ function layersFor(mode: TransportMode, selected: boolean): Layer[] {
   switch (mode) {
     case 'car':
       return [
-        { stroke: s('#8f8472'), width: 11, opacity: 0.9 },
-        { stroke: '#f3e9d2', width: 1.6, dash: '9 7' },
+        { stroke: s('#6f6252'), width: 11, opacity: 0.92 },
+        { stroke: '#fff3d1', width: 1.8, dash: '9 7' },
       ]
     case 'bus':
       return [
-        { stroke: s('#6f7f86'), width: 12, opacity: 0.9 },
-        { stroke: '#e9cf8a', width: 1.8, dash: '12 6' },
+        { stroke: s('#3f6f92'), width: 12, opacity: 0.92 },
+        { stroke: '#f6c84c', width: 2, dash: '12 6' },
       ]
     case 'bike':
       return [
-        { stroke: s('#a2967f'), width: 6 },
-        { stroke: '#f3e9d2', width: 1, dash: '4 4' },
+        { stroke: s('#c0502e'), width: 6, opacity: 0.85 },
+        { stroke: '#fff3d1', width: 1.2, dash: '4 4' },
       ]
     case 'train':
       return [
-        { stroke: s('#79563c'), width: 14, dash: '2.5 6.5', opacity: 0.75 }, // sleepers
-        { stroke: s('#4a3828'), width: 6.5 }, // rails…
+        { stroke: s('#8b5a2b'), width: 14, dash: '2.5 6.5', opacity: 0.85 }, // sleepers
+        { stroke: s('#3d2a1b'), width: 6.5 }, // rails…
         { stroke: PAPER, width: 3 }, // …with the gap between them
       ]
     case 'metro':
       return [
-        { stroke: s('#b89448'), width: 8, cap: 'round' },
+        { stroke: s('#dca63c'), width: 8, cap: 'round' },
         { stroke: '#fbf3e0', width: 2.4, cap: 'round' },
       ]
     case 'flight':
-      return [{ stroke: s('#45596a'), width: 2.2, dash: '10 7', cap: 'round' }]
+      return [{ stroke: s('#2c5878'), width: 2.6, dash: '10 7', cap: 'round' }]
     case 'walk':
-      return [{ stroke: s('#6d7657'), width: 3.6, dash: '0.1 8', cap: 'round' }]
+      return [{ stroke: s('#4b7a24'), width: 4, dash: '0.1 8', cap: 'round' }]
     default:
       return [{ stroke: s('#8c7b62'), width: 2, dash: '6 5' }]
   }
@@ -91,11 +91,11 @@ function layersFor(mode: TransportMode, selected: boolean): Layer[] {
 
 /** Label edge tint per mode (the sketch itself carries the colour). */
 const BADGE: Record<TransportMode, string> = {
-  car: 'border-[#8f8472]',
-  bus: 'border-[#6f7f86]',
-  bike: 'border-[#a2967f]',
-  train: 'border-[#4a3828]',
-  metro: 'border-[#b89448]',
+  car: 'border-[#6f6252]',
+  bus: 'border-[#3f6f92]',
+  bike: 'border-[#c0502e]',
+  train: 'border-[#3d2a1b]',
+  metro: 'border-[#dca63c]',
   flight: 'border-slate-deep',
   walk: 'border-olive',
   unspecified: 'border-dashed border-line-strong',
