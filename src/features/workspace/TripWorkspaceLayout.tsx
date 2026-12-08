@@ -10,7 +10,7 @@ import { WorkspaceHeader } from '@/features/workspace/WorkspaceHeader'
 import { WorkspaceContext, type WorkspaceContextValue } from '@/features/workspace/workspaceContext'
 import { TourProvider } from '@/features/tour/TourProvider'
 import { LayoutChoiceDialog } from '@/features/workspace/LayoutChoiceDialog'
-import { useChosenCanvasOrientation } from '@/lib/canvasOrientation'
+import { useLayoutQuestionPending } from '@/lib/canvasOrientation'
 import { isUuid } from '@/lib/format'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
@@ -51,7 +51,7 @@ function Workspace({ tripId }: { tripId: string }) {
       reload,
     }
   }, [data, user?.id, reload])
-  const layoutChoice = useChosenCanvasOrientation()
+  const layoutQuestion = useLayoutQuestionPending()
 
   if (loading) return <LoadingState label="Opening trip…" />
   if (error) {
@@ -92,8 +92,8 @@ function Workspace({ tripId }: { tripId: string }) {
             </div>
           </TourProvider>
           <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
-          {/* Asked once per device: phone (top to bottom) or computer (left to right) layout. */}
-          <LayoutChoiceDialog open={layoutChoice === null} />
+          {/* Asked once on phone-sized screens: phone (top to bottom) or computer (left to right) layout. */}
+          <LayoutChoiceDialog open={layoutQuestion} />
         </ExpensesProvider>
       </RouteProvider>
     </WorkspaceContext.Provider>

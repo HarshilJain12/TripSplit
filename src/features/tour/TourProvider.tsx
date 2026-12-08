@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { useChosenCanvasOrientation } from '@/lib/canvasOrientation'
+import { useLayoutQuestionPending } from '@/lib/canvasOrientation'
 import { GuidedTour } from './GuidedTour'
 import { TourContext, type TourContextValue } from './tourContext'
 import { TourInvite } from './TourInvite'
@@ -19,7 +19,7 @@ export function TourProvider({ tripId, userId, children }: { tripId: string; use
   const location = useLocation()
   const [inviteOpen, setInviteOpen] = useState(() => readTourPref(browserStore(), userId) === null)
   const [run, setRun] = useState<Run | null>(null)
-  const layoutChosen = useChosenCanvasOrientation() !== null
+  const layoutChosen = !useLayoutQuestionPending()
   const view = viewOfPath(location.pathname, tripId)
   const step = run ? TOUR_STEPS[run.index] : undefined
 

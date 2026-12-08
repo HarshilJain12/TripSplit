@@ -58,6 +58,14 @@ export function useChosenCanvasOrientation(): CanvasOrientation | null {
   return useSyncExternalStore(subscribe, snapshot, () => null)
 }
 
+/**
+ * Whether to ask "phone or computer?": only on phone-sized screens, and only until answered.
+ * On a computer the left-to-right layout is used straight away (the toolbar can still switch).
+ */
+export function useLayoutQuestionPending(): boolean {
+  return useChosenCanvasOrientation() === null && suggestedOrientation() === 'vertical'
+}
+
 /** The layout to draw: the person's choice, else the suggestion for this screen. */
 export function useCanvasOrientation(): CanvasOrientation {
   return useChosenCanvasOrientation() ?? suggestedOrientation()

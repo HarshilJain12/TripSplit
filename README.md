@@ -45,12 +45,33 @@ for three people only, and **estimates** on the upcoming legs that never touch t
 |---|---|
 | **Accounts and trips** | E-mail/password sign-up and login. Create a trip (name, origin, destination, return point, dates, currency). Trips are grouped as On the road / Coming up / Past. |
 | **Invites and roles** | Join by invite link or 8-character code (with a preview of the trip before joining). Admins can rotate or disable the code. The join time is recorded. **Admin / Member roles are enforced in the database** (Row-Level Security and checked RPCs), not just by hiding buttons. |
-| **Shared route** | Three chapters (Departure → Exploration → Return) on a horizontal canvas. Add, insert (the "+" on any connection), rename, reorder and delete stops. Stops are Transit, Accommodation or Activity with specific kinds. Choose the transport for every leg: car/cab, bus, train, flight, bike, walk or metro, or leave it undecided. Arrival and departure dates and times, "time TBD", duration of stay, notes, status (planned / in progress / completed / skipped). A day-by-day **Timeline** shows the same route. |
+| **Shared route** | Three chapters (Departure → Exploration → Return) on a canvas that runs left to right on computers and top to bottom on phones. Add, insert (the "+" on any connection), rename, reorder and delete stops. Stops are Transit, Accommodation or Activity with specific kinds. Choose the transport for every leg: car/cab, bus, train, flight, bike, walk or metro, or leave it undecided. Arrival and departure dates and times, "time TBD", duration of stay, notes, status (planned / in progress / completed / skipped). A day-by-day **Timeline** shows the same route. |
 | **Expenses** | Title, amount, category, date and time, payer, and who shares it. **Equal** or **exact** split. Link a cost to a stop or a journey, or leave it general. **Advance / prepaid** bookings (e.g. a package paid a month before) are judged at the moment they are used. Add an expense from the header on any screen. |
 | **Late joiners and early leavers** | Each member has travel dates separate from when they joined the app. The split is suggested only among people travelling at that moment. A member cannot include anyone outside their dates; an admin can, with a recorded reason. |
 | **Live balances** | Paid, share and balance per person, updated in real time for every member. |
 | **Trip report and settlement** | Total spent, budget used, **who pays whom with the fewest payments**, paid vs share per person, spending by category (doughnut) and by day (bars), estimated vs actual, and a travel recap. Every chart has a matching table. Admins **close** the trip after a confirmation screen; a closed trip refuses changes until an admin reopens it. |
 | **Responsive** | Works from 320 px phones to desktops, with loading, empty and error states and a retry everywhere data loads. |
+
+### Problem-statement edge cases: what happens, and where to see it
+
+Every row was checked through the live API with separate accounts (27/27 checks passed) and is also covered by automated tests.
+"Demo" = the private **Manali Diaries (demo)** trip every account can create from *My trips*.
+
+| Situation | What TripSplit does | Where to see it |
+|---|---|---|
+| **Member joins midway** | Their travel dates start later, so earlier expenses are split without them; a member cannot add them to an expense from before they joined. Old expenses are never recalculated. | Demo: Neha joins at Manali and is not in the Delhi expenses (Expenses → any Delhi item). |
+| **Member leaves early** | Excluded from expenses after their last travel day by default. | Demo: Karan leaves after Solang Valley; later expenses list 3 people. |
+| **Expense among selected members only** | Only the ticked people share it; everyone else's balance is untouched. | Demo: the paragliding expense at Solang Valley (3 people). |
+| **Payer is also a participant** | The payer's own share is never owed to themselves: ₹100 paid by A among A, B, C leaves A at +₹66.66. | Expenses → Member balances. |
+| **Equal split with a remainder** | ₹100 among 3 = ₹33.34 + ₹33.33 + ₹33.33; the extra paisa goes to the earliest joiner. Always sums exactly. | Add an expense of ₹100 for 3 people. |
+| **Exact amounts that don't add up** | The save is refused and the difference is shown ("₹0.01 short"). | Add expense → Exact amounts. |
+| **Circular debts** (A owes B, B owes C, C owes A) | They cancel out; the settlement shows the fewest payments, and applying them brings every balance to exactly 0. | Analysis → Settle up. |
+| **Simultaneous edits** | Every change carries a version; if two people save the same thing, the second is asked to reload instead of silently overwriting. Changes appear live for everyone. | Open the same trip in two browsers. |
+| **Stop inserted between two stops** | The **+** on a connection inserts it in place; everyone sees the same new order live, and the connections are rebuilt around it. | Canvas → **+** on any connection. |
+| **Transport mode changed on a leg** | Saved once and shown to every member immediately (train, car/cab, bus, flight, metro, bike, walk, or undecided). | Canvas → click a vehicle → choose a mode. |
+| **Prepaid / advance booking** | Judged at the moment it is used, not when it was paid (e.g. a package paid a month before). | Demo: the tour package (exact split) and the train booking. |
+| **Closed trip** | After an admin closes the trip, the database refuses new expenses and edits until an admin reopens it; the report becomes final. | Analysis → Close trip (admin). |
+| **Not a member** | Reads nothing from the trip: every table is protected by Row-Level Security in the database. | Open a trip link while signed in as someone else. |
 
 ### Extras (also working on the live site)
 
@@ -64,8 +85,8 @@ for three people only, and **estimates** on the upcoming legs that never touch t
 - **Estimates and a trip budget**, kept visibly separate from real money.
 - **Per-user demo trip** (above).
 - **Reduced motion:** canvas animations respect the system setting and can be switched off.
-- **Phone layout.** The first time you open a trip, TripSplit asks whether you are on a phone or a computer (and suggests one
-  for your screen). On a phone the journey runs **top to bottom**: chapters stacked down the page, activities stepping slightly to
+- **Phone layout.** On a phone-sized screen, the first time you open a trip TripSplit asks whether you are on a phone or a computer
+  (computers go straight to the left-to-right layout). On a phone the journey runs **top to bottom**: chapters stacked down the page, activities stepping slightly to
   the side, day dividers across the page, the vehicle and + on every connection. On a computer it runs left to right as before.
   Switch any time with **Phone layout / Computer layout** in the canvas toolbar; the choice is remembered on that device.
 - **Guided tour.** On the first trip you open, TripSplit asks "Every journey starts somewhere." and offers a one-minute, 10-step
