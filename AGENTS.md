@@ -105,6 +105,7 @@ Env vars (client): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (public 
 Migrations: `supabase/migrations/NNNN_*.sql`, forward-only; after applying on the hosted project run `supabase/tests/verify_security.sql`.
 Any change to a migration or RPC must update/extend `tests/db/rls.test.ts` and `docs/DATABASE.md`.
 Data access lives in `src/services/`; pure financial logic lives in `src/domain/` (`money`, `split`, `ledger`, `expenseEligibility` since Phase 7; `settlement`, `report` since Phase 8). Closing a trip goes only through `close_trip` (ledger fingerprint); any new table that holds money must get the completed-trip guard trigger (see 0010).
+Demo trip (0011): `create_demo_trip()` builds a private copy for the caller; it needs the three dormant `demo-*@tripsplit.invalid` companions from `supabase/seed/demo_companions.sql` (run once per project; never delete them). If you change an RPC it calls, re-run `tests/db/demo.test.ts`.
 `verify_security.sql` rolls back, so **deferred triggers never fire in it** and PGlite may not reproduce commit-time privilege errors: any new RPC that writes money must also be exercised once against the hosted API (a committed request) before pushing.
 
 ## 10. Handover protocol (so agents can be swapped)

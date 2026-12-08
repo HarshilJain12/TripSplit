@@ -63,11 +63,14 @@ export function WorkspaceHeader({ onInvite }: { onInvite: () => void }) {
               <span className="sr-only sm:hidden">Add expense</span>
             </button>
           )}
-          <button type="button" onClick={onInvite} className={buttonClass(canRecord ? 'secondary' : 'primary', 'px-3 ' + PHONE_ICON)}>
-            <UserPlus className="size-4" aria-hidden="true" />
-            <span className="hidden lg:inline">Invite friends</span>
-            <span className="sr-only lg:hidden">Invite friends</span>
-          </button>
+          {/* A completed trip can't be joined, so inviting is not offered there. */}
+          {trip.status !== 'completed' && (
+            <button type="button" onClick={onInvite} className={buttonClass(canRecord ? 'secondary' : 'primary', 'px-3 ' + PHONE_ICON)}>
+              <UserPlus className="size-4" aria-hidden="true" />
+              <span className="hidden lg:inline">Invite friends</span>
+              <span className="sr-only lg:hidden">Invite friends</span>
+            </button>
+          )}
           {isAdmin && (
             <Link to="settings" aria-label="Trip settings" className={buttonClass('secondary', 'px-3 ' + PHONE_ICON)}>
               <Settings className="size-4" aria-hidden="true" />

@@ -15,6 +15,8 @@ export function tripErrorMessage(error: DbError | null | undefined): string {
   if (has('invalid_dates') || has('trips_dates_ordered')) return 'The end date can’t be before the start date.'
   if (has('unsupported_currency') || has('trips_currency_supported')) return 'That currency isn’t supported yet.'
   if (has('invalid_join_code')) return 'That invitation isn’t valid. It may have been turned off or replaced with a new one.'
+  if (has('demo_unavailable')) return 'The demo trip isn’t available right now. You can still create your own trip.'
+  if (has('demo_limit')) return 'You already have three copies of the demo trip. Open one of them from your trips list.'
   // Closing / reopening (migration 0010)
   if (has('ledger_changed')) {
     return 'Someone added, edited or deleted an expense while you were reviewing. The trip was NOT closed — check the updated summary and confirm again.'

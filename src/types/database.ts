@@ -275,6 +275,7 @@ export type Database = {
         }
         Returns: string
       }
+      create_demo_trip: { Args: Record<string, never>; Returns: string }
       preview_trip: { Args: { p_code: string }; Returns: PreviewTripRow[] }
       join_trip: { Args: { p_code: string }; Returns: string }
       rotate_join_code: { Args: { p_trip_id: string }; Returns: string }

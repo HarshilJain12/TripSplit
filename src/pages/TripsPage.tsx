@@ -1,17 +1,18 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
-import { Compass, Plus, Ticket } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Compass, Plus, Sparkles, Ticket } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
 import { JoinCodeDialog } from '@/features/trips/JoinCodeDialog'
 import { TripCard } from '@/features/trips/TripCard'
 import { useAsyncData } from '@/hooks/useAsyncData'
 import { getMyProfile } from '@/services/profiles'
-import { listMyTrips, type TripListItem } from '@/services/trips'
+import { createDemoTrip, listMyTrips, type TripListItem } from '@/services/trips'
 import type { TripStatus } from '@/types/database'
 import { Alert } from '@/ui/Alert'
 import { Button } from '@/ui/Button'
 import { buttonClass } from '@/ui/buttonStyles'
 import { EmptyState } from '@/ui/EmptyState'
+import { tripErrorMessage } from '@/features/trips/messages'
 import { LoadingState } from '@/ui/Spinner'
 
 const GROUPS: Array<{ status: TripStatus; title: string; blurb: string }> = [
@@ -28,6 +29,22 @@ export default function TripsPage() {
   const { user } = useAuth()
   const userId = user?.id ?? ''
   const [joinOpen, setJoinOpen] = useState(false)
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [demoBusy, setDemoBusy] = useState(false)
+  const [demoError, setDemoError] = useState<string | null>(null)
+
+  async function openDemo() {
+    setDemoBusy(true)
+    setDemoError(null)
+    try {
+      const id = await createDemoTrip()
+      navigate(`/trip/${id}`)
+    } catch (e) {
+      setDemoError(e instanceof Error ? e.message : tripErrorMessage(null))
+      setDemoBusy(false)
+    }
+  }
 
   const loadProfile = useCallback(() => getMyProfile(userId), [userId])
   const loadTrips = useCallback(() => listMyTrips(userId), [userId])
@@ -54,8 +71,34 @@ export default function TripsPage() {
             <Ticket className="size-4" aria-hidden="true" />
             Join trip
           </Button>
+          <Button variant="ghost" onClick={openDemo} disabled={demoBusy}>
+            <Sparkles className="size-4" aria-hidden="true" />
+            {demoBusy ? 'Preparing demo…' : 'Try the demo trip'}
+          </Button>
         </div>
       </div>
+
+      {params.get('demo') === '1' ? (
+        <div className="mt-6 rounded-lg border border-line bg-surface p-4 shadow-card sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <div>
+            <p className="font-semibold">Explore a ready-made trip</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              “Manali Diaries (demo)” is created just for you, with three sample companions, a full route and 13 expenses. Change
+              anything; nobody else can see it.
+            </p>
+          </div>
+          <Button className="mt-3 shrink-0 sm:mt-0" onClick={openDemo} disabled={demoBusy}>
+            {demoBusy ? 'Preparing demo…' : 'Open the demo trip'}
+          </Button>
+        </div>
+      ) : null}
+      {demoError ? (
+        <div className="mt-4">
+          <Alert variant="error" title="Couldn’t create the demo trip">
+            {demoError}
+          </Alert>
+        </div>
+      ) : null}
 
       <div className="mt-8">
         {trips.loading ? (
@@ -78,6 +121,9 @@ export default function TripsPage() {
               </Link>
               <Button variant="secondary" onClick={() => setJoinOpen(true)}>
                 Join with a code
+              </Button>
+              <Button variant="ghost" onClick={openDemo} disabled={demoBusy}>
+                Try the demo trip
               </Button>
             </div>
           </EmptyState>

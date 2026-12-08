@@ -207,6 +207,16 @@ no live stop in a deleted/unknown group; no live group without live stops (`rout
 * The final report is **derived** from the frozen ledger (no snapshot table).
 * Tests: `tests/db/closure.test.ts`; `verify_security.sql` checks 105–114b.
 
+## Migration 0011 (Phase 9): per-user demo trip
+
+* **`create_demo_trip()` → uuid** (any signed-in user; revoked from `anon`). SECURITY DEFINER, `search_path = ''`. Builds "Manali Diaries (demo)" **owned by the caller** through the normal RPCs as the caller (`create_trip`, `ensure_route`, `insert_stop`, `create_expense`), so the same membership, allocation-sum and eligibility rules apply. Plain field edits (times, modes, notes, estimates, stop participants, skipped status) are direct UPDATEs on the new trip's rows; the timing triggers still validate them. The trip is set to ongoing at the end.
+* **Companions.** Three dormant accounts `demo-riya@ / demo-karan@ / demo-neha@tripsplit.invalid` are added as members (direct insert with explicit `joined_at` / `participates_from` / `participates_until`, `join_stop_id` / `leave_stop_id`). They are created once by `supabase/seed/demo_companions.sql` with an **empty password** and an unroutable `.invalid` address: nobody can sign in as them, so nobody can read the demo trips they belong to. Missing companions → `demo_unavailable`; the caller being a companion → `demo_unavailable`.
+* **Limit:** three demo copies per user (`demo_limit`).
+* Dates are relative to the call (start = today − 6 in Asia/Kolkata, end = today + 1).
+* `demo_stop(...)` is an internal helper (revoked from `public`, `anon`, `authenticated`).
+* No RLS policy or grant on existing tables changed.
+* Tests: `tests/db/demo.test.ts` (6); `verify_security.sql` checks 115–118c (118–118c run only once the companions exist).
+
 ## Migration strategy
 
 * Forward-only, numbered files: `supabase/migrations/NNNN_description.sql`. Never edit an applied migration; add a new one.

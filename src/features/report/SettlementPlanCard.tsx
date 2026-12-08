@@ -59,7 +59,7 @@ export function SettlementPlanCard({ plan, error, currency, meId, nameOf, final 
                 type="button"
                 aria-pressed={mineOnly === m}
                 onClick={() => setMineOnly(m)}
-                className={`min-h-10 rounded-sm px-3 ${mineOnly === m ? 'bg-forest text-paper' : 'text-ink'}`}
+                className={`min-h-11 rounded-sm px-3 ${mineOnly === m ? 'bg-forest text-paper' : 'text-ink'}`}
               >
                 {m ? 'Mine' : 'Everyone'}
               </button>

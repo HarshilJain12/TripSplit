@@ -129,6 +129,17 @@ export async function createTrip(input: NewTrip): Promise<string> {
   return data
 }
 
+/**
+ * Builds the example trip "Manali Diaries (demo)" for the signed-in user only
+ * (migration 0011). Companions are dormant accounts nobody can sign in as.
+ */
+export async function createDemoTrip(): Promise<string> {
+  const { data, error } = await supabase.rpc('create_demo_trip')
+  if (error) failWith(error)
+  if (!data) throw new TripServiceError('Something went wrong. Please try again.')
+  return data
+}
+
 // ------------------------------------------------------------------- join ----
 
 /** Minimal preview for a join code; null for an unknown, replaced or disabled code. */

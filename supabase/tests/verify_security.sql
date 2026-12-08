@@ -1,6 +1,6 @@
 -- =============================================================================
 -- verify_security.sql — run this in the Supabase SQL editor AFTER applying
--- ALL migrations (0001–0010) to confirm Row-Level Security really holds on YOUR project.
+-- ALL migrations (0001–0011) to confirm Row-Level Security really holds on YOUR project.
 --
 -- It creates throw-away users/trips, issues requests as the `anon` and
 -- `authenticated` database roles (exactly what the public API uses), asserts the
@@ -603,6 +603,29 @@ begin
     'CHECK 114 failed: the admin could not reopen the trip';
   assert (select status = 'ongoing' and closed_at is null and reopened_at is not null from public.trips where id = trip),
     'CHECK 114b failed: reopen_trip did not restore the open state';
+
+  -- 0011: per-user demo trip. Signed-in users only; the helper is internal; the copy is private.
+  assert (select err from pg_temp.run_as(null, 'select public.create_demo_trip()')) ilike '%permission denied%',
+    'CHECK 115 failed: anon can call create_demo_trip';
+  assert (select err from pg_temp.run_as(alice, format(
+      'select public.demo_stop(%L, ''x'', ''activity'', null, ''exploration'', gen_random_uuid())', trip))) ilike '%permission denied%',
+    'CHECK 116 failed: clients can call the internal demo_stop helper';
+  assert (select prosecdef and 'search_path=""' = any (proconfig) from pg_proc
+          where pronamespace = 'public'::regnamespace and proname = 'create_demo_trip'),
+    'CHECK 117 failed: create_demo_trip must be SECURITY DEFINER with an empty search_path';
+  if (select count(*) from auth.users where email in
+      ('demo-riya@tripsplit.invalid', 'demo-karan@tripsplit.invalid', 'demo-neha@tripsplit.invalid')) = 3 then
+    assert (select err from pg_temp.run_as(eve, 'select public.create_demo_trip()')) is null,
+      'CHECK 118 failed: a signed-in user could not create the demo trip';
+    assert (select affected from pg_temp.run_as(alice, format(
+        'select 1 from public.expenses e join public.trips t on t.id = e.trip_id where t.created_by = %L and t.name = ''Manali Diaries (demo)''', eve))) = 0,
+      'CHECK 118b failed: another user can read someone else''s demo trip';
+    assert (select affected from pg_temp.run_as(eve, format(
+        'select 1 from public.expenses e join public.trips t on t.id = e.trip_id where t.created_by = %L and t.name = ''Manali Diaries (demo)''', eve))) = 13,
+      'CHECK 118c failed: the demo trip does not hold its 13 expenses';
+  else
+    raise notice 'CHECK 118 skipped: demo companions not created yet (supabase/seed/demo_companions.sql)';
+  end if;
 end;
 $$;
 

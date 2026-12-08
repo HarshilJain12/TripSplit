@@ -398,7 +398,7 @@ function CanvasBody({
                   onChange={(e) => {
                     if (e.target.value) jumpToGroup(e.target.value)
                   }}
-                  className="min-h-9 rounded-md border border-line-strong bg-surface px-2 text-sm font-semibold text-forest"
+                  className="min-h-11 rounded-md border border-line-strong bg-surface px-2 text-sm font-semibold text-forest"
                 >
                   <option value="">Places…</option>
                   {model.items

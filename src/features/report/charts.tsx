@@ -102,7 +102,7 @@ export function DayBars({ buckets, currency }: { buckets: DayBucket[]; currency:
   const max = Math.max(0, ...buckets.map((b) => b.total))
   return (
     <div>
-      <div className="overflow-x-auto pb-1" aria-hidden="true">
+      <div className="relative overflow-x-auto pb-1" aria-hidden="true">
         <div className="flex h-40 min-w-max items-end gap-1.5 border-b border-line-strong px-1">
           {buckets.map((b) => {
             const h = shareBp(b.total, max) ?? 0

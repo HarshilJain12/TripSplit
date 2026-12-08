@@ -352,7 +352,7 @@ Nothing below overrides an agreed decision; each closes an ambiguity. Items mark
 | G14 | Budget vs estimates double-counting. | Two separate panels (§15). |
 | G15 | Currency minor units differ. | Exponent table; single currency per trip (§14). |
 | G16 | "Exact minimum" is NP-hard in general. | Exact DP up to cap, labelled fallback beyond (§18). Both property-tested. |
-| G17 **(confirm)** | Evaluators must reach the main flow quickly; email confirmation on Supabase free tier is rate-limited. | Email+password with confirmation **off**. Optional: Google OAuth later. **P1:** "Explore demo" button → Supabase anonymous sign-in + `clone_demo_trip()` RPC giving each evaluator a private pre-filled copy (and a second tab can join by code to see collaboration). Needs owner to enable anonymous sign-ins. |
+| G17 **(confirm)** | Evaluators must reach the main flow quickly; email confirmation on Supabase free tier is rate-limited. | Email+password with confirmation **off**. Optional: Google OAuth later. **P1:** "Explore demo" button → Supabase anonymous sign-in + `clone_demo_trip()` RPC giving each evaluator a private pre-filled copy (and a second tab can join by code to see collaboration). Needs owner to enable anonymous sign-ins. **As built (Phase 10):** no anonymous sign-in; a signed-in user calls `create_demo_trip()` for a private copy (PROGRESS decisions log). |
 | G18 | Join-link UX when logged out. | `/join/<CODE>` → login/signup → resume join. Code: 8 unambiguous chars. |
 | G19 | Receipts. | Private Storage bucket, path `trip_id/expense_id/…`, storage RLS via membership, signed URLs, images/PDF ≤ 5 MB. **P2.** |
 | G20 | Estimates stored where? | `est_cost_minor` columns on stops/legs; actuals only in `expenses`. Estimates never join the money tables. |
@@ -475,12 +475,14 @@ Global **Definition of Done for every phase:** builds with no TS errors; domain 
 **Phase 9 — Responsive & journal styling polish** · Depends: 5, 8.
 - Design-system pass, mobile layouts, accessibility (contrast, focus, 44 px targets), empty/error/loading audit.
 - **Accept:** 390 px and 1280 px walkthroughs of every view without layout breakage; contrast checked.
+- **Delivered 2026-12-08** (see PROGRESS §4g/§7g): audit fixes (Analysis phone overflow, 44 px toggle/select, no Invite on completed trips), landing page CTAs and feature cards, 8 screens × 320/375/390/768 px with no page overflow. Not done: real-device and screen-reader passes.
 
 **Phase 10 — Edge-case testing, demo, deployment, README, submission** · Depends: 8, 9.
 - Run the full test matrix below on the **deployed** site; seed demo trip + "Explore demo"; keep-alive; README with screenshots and logic explanations; optional demo video.
 - **Accept:** every row below passes live; README satisfies PS §8; submission made **before 18:00 IST 8 Dec**.
+- **Delivered 2026-12-08** (see PROGRESS §7g; migration 0011): all 20 matrix rows pass against the hosted project (27/27 API checks + browser network-failure check). *Deviation:* instead of anonymous sign-in + `clone_demo_trip`, a signed-in user gets a private **"Manali Diaries (demo)"** from `create_demo_trip()` (dormant companion accounts nobody can sign in as). Keep-alive not built. Submission itself is the owner's step.
 
-**Phase 11 — Stable V1 backup** · Tag `v1.0.0`, branch `v2-redesign`, confirm clean push.
+**Phase 11 — Stable V1 backup** · Tag `v1.0.0`, branch `v2-redesign`, confirm clean push. *(Stable commit recorded in PROGRESS §9; tag and branch wait for the owner.)*
 **Phase 12 — Optional V2 visual redesign** · Only after Phase 11; never at the expense of correctness.
 
 ### Edge-case test matrix (all must be exercised; PS-listed ones marked ◆)
@@ -552,7 +554,7 @@ src/app  src/features/<feature>  src/domain  src/lib  src/ui  src/styles
 
 **Derived, never stored:** balances, per-person totals, category/day aggregates, settlement plan, day bands, recap.
 
-**RPCs (security-definer, membership/role/status checked):** `create_trip`, `preview_trip(code)`, `join_trip(code)`, `rotate_join_code`, `insert_stop`, `move_stop`, `delete_stop`, `set_stop_group`, `set_participation`, `create_expense`, `update_expense`, `delete_expense`, `close_trip`, `reopen_trip`, `clone_demo_trip` (G17).
+**RPCs (security-definer, membership/role/status checked):** `create_trip`, `preview_trip(code)`, `join_trip(code)`, `rotate_join_code`, `insert_stop`, `move_stop`, `delete_stop`, `set_stop_group`, `set_participation`, `create_expense`, `update_expense`, `delete_expense`, `close_trip`, `reopen_trip`, `create_demo_trip` (G17, as built).
 
 **Authorisation:** non-members can read nothing (no `SELECT` policy path except via RPC previews); join happens only through `join_trip`.
 
@@ -575,9 +577,9 @@ src/app  src/features/<feature>  src/domain  src/lib  src/ui  src/styles
 
 ## 27. Final deliverables checklist
 
-- [ ] Public URL, demo trip reachable without friction
-- [ ] Public GitHub repo, no secrets in history, `.env.example`
-- [ ] README: overview, feature list, stack + declared libraries, local setup, env vars, late-joiner/early-leaver logic, expense calculation + settlement algorithms (incl. honest "exact up to N / simplified above"), screenshots, extra-feature list (only features that work live)
-- [ ] All P0 and the edge-case matrix verified live
+- [x] Public URL, demo trip reachable without friction (one sign-up, then "Try the demo trip")
+- [x] Public GitHub repo, no secrets in history, `.env.example` (visibility: owner to confirm)
+- [x] README: overview, feature list, stack + declared libraries, local setup, env vars, late-joiner/early-leaver logic, expense calculation + settlement algorithms (incl. honest "exact up to N / simplified above"), screenshots, extra-feature list (only features that work live)
+- [x] All P0 and the edge-case matrix verified live (hosted API + browser; PROGRESS §7g)
 - [ ] Optional 2-min demo video
 - [ ] Stable `v1.0.0` tag; V2 only on a separate branch

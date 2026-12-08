@@ -163,7 +163,7 @@ export default function AnalysisView() {
           )}
         </Section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Section id="cat-heading" title="By category">
             {empty ? (
               <p className="text-sm text-ink-muted">No expenses yet.</p>
