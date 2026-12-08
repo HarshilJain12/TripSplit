@@ -8,25 +8,14 @@ Built for **Prompt Wars — GDG IIT Patna × Hack2Skill** (problem statement: *T
 
 **Live app: https://trip-split-olive.vercel.app/** · Repository: https://github.com/HarshilJain12/TripSplit
 
-![Trip canvas of the demo trip](docs/screenshots/v1-canvas.jpg)
+![Trip canvas of the demo trip](docs/screenshots/v2-canvas.jpg)
 
-> **Visual redesign (V2, branch `visual-redesign`, Vercel preview only).** An "authentic travel journal" look: aged map paper,
-> location groups as pinned Polaroids, stops as tickets / reservation slips / memo notes, sketched vehicles on every route,
-> handwritten day dividers and chapter titles. Presentation only: the database, permissions and all money logic are unchanged
-> (same 357 V1 tests pass, plus 4 for the decoration helpers). Production (`main`, tag `v1-stable`) still runs V1.
-> Screenshots: [canvas](docs/screenshots/v2-canvas.jpg) · [Polaroids close-up](docs/screenshots/v2-canvas-polaroids.jpg) ·
-> [opened group](docs/screenshots/v2-canvas-expanded-group.jpg) · [landing](docs/screenshots/v2-landing.jpg) ·
-> [my trips](docs/screenshots/v2-trips.jpg) · [timeline](docs/screenshots/v2-timeline.jpg) · [expenses](docs/screenshots/v2-expenses.jpg) ·
-> [members](docs/screenshots/v2-members.jpg) · [analysis](docs/screenshots/v2-analysis.jpg) · [mobile](docs/screenshots/v2-mobile-canvas.jpg).
->
-> **Guided tour (V2 branch only, not on the live site yet).** On the first trip you open, TripSplit asks "Every journey starts
-> somewhere." and offers a one-minute, 10-step spotlight tour of the real interface: chapters, moving around the canvas, adding and
-> inserting stops, location groups, transport, stop details, Timeline, Members, Expenses and Analysis. It moves between the views by
-> itself, adapts when something is missing (for example no location group yet, or a read-only trip), never saves anything, and
-> brings you back where you started. Keyboard: ← / → for Back / Next, Esc to close. Your answer is remembered per user in this
-> browser; the **?** button in the header replays it and lists the basic controls. No extra library.
-> Screenshots: [invitation](docs/screenshots/v2-tour-invite.jpg) · [a tour step](docs/screenshots/v2-tour-step.jpg) ·
-> [on a phone](docs/screenshots/v2-tour-mobile.jpg).
+> **Travel-journal design (V2, live since 8 Dec 2026).** Aged map paper, location groups as pinned Polaroids, stops as tickets /
+> reservation slips / memo notes, sketched vehicles on every route, handwritten day dividers and chapter titles. Presentation only:
+> the database, permissions and all money logic are unchanged from V1 (all 357 V1 tests still pass). The previous design is kept as
+> tag `v1-stable` / branch `backup/v1-stable`.
+> Screenshots: [Polaroids close-up](docs/screenshots/v2-canvas-polaroids.jpg) · [opened group](docs/screenshots/v2-canvas-expanded-group.jpg) ·
+> [my trips](docs/screenshots/v2-trips.jpg) · [phone](docs/screenshots/v2-mobile-canvas.jpg) · V1 for comparison: [canvas](docs/screenshots/v1-canvas.jpg).
 
 ## Try it in two minutes
 
@@ -75,14 +64,20 @@ for three people only, and **estimates** on the upcoming legs that never touch t
 - **Estimates and a trip budget**, kept visibly separate from real money.
 - **Per-user demo trip** (above).
 - **Reduced motion:** canvas animations respect the system setting and can be switched off.
+- **Guided tour.** On the first trip you open, TripSplit asks "Every journey starts somewhere." and offers a one-minute, 10-step
+  spotlight tour of the real interface (chapters, moving around the canvas, inserting stops, location groups, transport, stop details,
+  Timeline, Members, Expenses, Analysis). It switches views by itself, adapts when something is missing (no location group yet, a
+  read-only trip), never saves anything and returns you to where you started. ← / → and Esc work. The **?** button in the header
+  replays it and lists the basic controls. Screenshots: [invitation](docs/screenshots/v2-tour-invite.jpg) ·
+  [a step](docs/screenshots/v2-tour-step.jpg) · [phone](docs/screenshots/v2-tour-mobile.jpg).
 
-Not built: receipt uploads, recorded settlement payments ("mark as paid"), currency conversion, offline editing, the V2 illustrated design.
+Not built: receipt uploads, recorded settlement payments ("mark as paid"), currency conversion, offline editing, photo uploads on the journal cards.
 
 | | |
 |---|---|
-| ![Landing page](docs/screenshots/v1-landing.jpg) | ![Timeline](docs/screenshots/v1-timeline.jpg) |
-| ![Expenses and balances](docs/screenshots/v1-expenses.jpg) | ![Trip report and settlement](docs/screenshots/v1-analysis.jpg) |
-| ![Members and travel dates](docs/screenshots/v1-members.jpg) | ![Trip report on a phone](docs/screenshots/phase8-trip-report-mobile.jpg) |
+| ![Landing page](docs/screenshots/v2-landing.jpg) | ![Timeline](docs/screenshots/v2-timeline.jpg) |
+| ![Expenses and balances](docs/screenshots/v2-expenses.jpg) | ![Trip report and settlement](docs/screenshots/v2-analysis.jpg) |
+| ![Members and travel dates](docs/screenshots/v2-members.jpg) | ![Trip report on a phone](docs/screenshots/phase8-trip-report-mobile.jpg) |
 
 More screenshots: [docs/screenshots](docs/screenshots).
 
@@ -174,7 +169,7 @@ Never put the `service_role` / secret key or the database password in the fronte
 npm run dev        # http://localhost:5173
 npm run typecheck
 npm run lint
-npm test           # 357 tests: unit + property-based + database/security tests (in-process Postgres, no external services)
+npm test           # 370 tests: unit + property-based + database/security tests (in-process Postgres, no external services)
 npm run build      # type-check + production build into dist/
 ```
 
@@ -185,11 +180,11 @@ app so deep links work.
 
 ## Testing and verification
 
-* **357 automated tests** (22 files): money parsing and formatting, equal/exact splits, eligibility, balances, settlement (circular debts,
+* **370 automated tests** (24 files): money parsing and formatting, equal/exact splits, eligibility, balances, settlement (circular debts,
   brute-force equivalence up to 8 people, the simplified fallback, determinism), day bucketing, fractional ordering, the trip report, plus
   property-based tests (allocations sum to the total, balances sum to 0, the payments zero every balance, no payment to yourself, results
   independent of input order). The real migrations run in PGlite with the Supabase roles to test Row-Level Security, every RPC's rules,
-  closing races and the demo trip.
+  closing races and the demo trip. The guided tour's step order, fallbacks and per-user preference are tested too.
 * **On the hosted project**, each phase was checked through the public API with several disposable accounts. The final run covered the
   problem statement's edge cases (late joiner, early leaver, selected members only, payer in the split, remainders, exact-sum mismatch,
   circular debts, simultaneous edits, inserting a stop, changing a leg's mode, prepaid packages, estimates, deleting a stop with expenses,
@@ -204,13 +199,13 @@ app so deep links work.
 * One currency per trip, no conversion. Receipt uploads are not built.
 * Real-time sync needs a connection; offline edits are not queued.
 * Invite codes do not expire (admins can rotate or disable them).
-* Collapsing a location group is remembered per browser.
+* Collapsing a location group, and having seen the guided tour, are remembered per browser.
 
 ## Open-source libraries
 
 react, react-dom, react-router, @supabase/supabase-js, @xyflow/react (React Flow; canvas rendering and pan/zoom only, the itinerary logic is
 ours), zod, lucide-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/inter, @fontsource-variable/fraunces, @fontsource/caveat,
-@fontsource/special-elite (V2 branch), vite,
+@fontsource/special-elite, vite,
 @vitejs/plugin-react, typescript, eslint (+ typescript-eslint, react-hooks and react-refresh plugins), vitest, fast-check (tests only),
 @electric-sql/pglite (tests only). Fonts: Inter, Fraunces and Caveat (SIL Open Font License) and Special Elite (Apache License 2.0),
 self-hosted via Fontsource. No chart library. All V2 illustrations (scenes, vehicles, compass, map paper) are original SVG drawn for
