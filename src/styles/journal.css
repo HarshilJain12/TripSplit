@@ -28,7 +28,7 @@
     position: absolute;
     pointer-events: none;
     background-image: url('../assets/journal/map-tile.svg');
-    background-size: 640px 640px;
+    background-size: 2400px 1600px;
   }
   .react-flow__viewport-portal {
     z-index: -2;
