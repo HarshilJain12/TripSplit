@@ -13,22 +13,38 @@
       radial-gradient(ellipse at 88% 92%, rgb(166 128 82 / 0.16), transparent 60%);
   }
 
-  /* The canvas desk: parchment, grain, and gently darkened (aged) edges. */
+  /* The canvas desk: aged parchment (watercolour stains, burnt edges) framed by
+   * small line-art ornaments. Fixed to the viewport; the world map pans above it. */
   .canvas-paper {
-    background-color: var(--color-paper);
+    background-color: #e8cf9e;
     background-image:
-      url('../assets/journal/grain.svg'),
-      radial-gradient(ellipse at 50% 45%, rgb(255 244 214 / 0.6), transparent 65%),
-      radial-gradient(ellipse at 50% 50%, transparent 50%, rgb(166 110 50 / 0.24) 100%);
-    box-shadow: inset 0 0 130px rgb(138 90 52 / 0.38);
+      url('../assets/journal/orn-branch.svg'),
+      url('../assets/journal/orn-postmark.svg'),
+      url('../assets/journal/orn-landmark.svg'),
+      url('../assets/journal/parchment.svg');
+    background-repeat: no-repeat;
+    background-position:
+      left 0 top 0,
+      right 10px top 8px,
+      right 180px bottom 6px,
+      0 0;
+    background-size: 220px auto, 230px auto, 250px auto, cover;
+    box-shadow: inset 0 0 60px rgb(110 60 20 / 0.28);
+  }
+  @media (max-width: 767px) {
+    .canvas-paper {
+      background-image: url('../assets/journal/orn-branch.svg'), url('../assets/journal/parchment.svg');
+      background-position: left 0 top 0, 0 0;
+      background-size: 150px auto, cover;
+    }
   }
 
   /* Map lines that pan/zoom with the canvas (drawn in the viewport portal). */
   .map-sheet {
     position: absolute;
     pointer-events: none;
-    background-image: url('../assets/journal/map-tile.svg');
-    background-size: 2400px 1600px;
+    /* One vintage world map, centred on the journey (the sheet is the journey bounds + a margin). */
+    background: url('../assets/journal/world-map.svg') center / 4200px auto no-repeat;
   }
   .react-flow__viewport-portal {
     z-index: -2;
