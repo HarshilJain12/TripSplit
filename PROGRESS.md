@@ -1,11 +1,12 @@
 # PROGRESS.md — TripSplit handover
 
-_Last updated: 2026-12-08 ~12:30 IST by Claude Code (end of Phases 9–10: V1 polish, per-user demo trip, final verification). Push status: see §9._
+_Last updated: 2026-12-08 ~12:20 IST by Claude Code (end of Phases 9–10: V1 polish, per-user demo trip, final verification; pushed and deployed)._
 Deadline: **2026-12-08 18:00 IST** · Target submit: ~16:30 IST · Feature freeze: 14:00 IST.
 
 ## 1. Current state
 
 - **Phases 9–10 (V1 polish, demo, final verification) are done** locally (typecheck, lint, **357 tests**, build) **and against the hosted project** (migration **0011 + `supabase/seed/demo_companions.sql` applied by the owner**, `verify_security.sql` incl. new checks 115–118c passed (owner-run, companions present so 118–118c ran); **27/27 consolidated live API checks** covering the whole edge-case matrix; demo trip created on the hosted API and inspected in the browser; 320 / 375 / 390 / 768 px sweep). See §4g and §7g, and the **PS compliance checklist in §7g**.
+- **Pushed (`8bef6d8`, owner-approved) and live on Vercel** since 2026-12-08 ~12:14 IST: the live `index.html` references the same bundle as the verified local build (`index-Zn0-tabo.js`; `App-D9WM42S_.js` contains `create_demo_trip`); `/trips`, a deep trip link and `/signup?next=…` return 200. **On the live URL**, signed in as the disposable admin, "Open the demo trip" created a new demo and opened its canvas (28 canvas nodes rendered); its Analysis shows ₹88,100, 97 % of ₹90,000, 3 payments / ₹34,999.99.
 - **V1 is feature-complete.** No mocks. P2 items not built: receipts, mark-as-paid, FX. The stable V1 commit hash is recorded in §9 once pushed; the `v1.0.0` tag and the V2 branch are **not** created (owner's instruction).
 
 ### What works in Phases 9–10 (verified — see §7g)
@@ -548,7 +549,8 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | Widths 320 / 375 / 390 / 768 px × 8 screens (landing, My trips, canvas, timeline, expenses, members, analysis, settings) | ✅ **no horizontal page overflow** in all 32 combinations (measured `scrollWidth`), after the Analysis fix found here. Touch targets: Analysis toggle and Places select fixed to 44 px; remaining < 44 px items are inline text links and the canvas's own on-edge labels. |
 | Network failure (browser) | ✅ error + Try again; recovery after the network returns |
 | Secrets | ✅ only `.env.example` tracked; `.env*` ignored; no key patterns in tracked files or in `git log -p --all`; bundle contains only the publishable-key prefix check and setup-page text |
-| Not verified | ⚠️ real phones (emulated widths only); Firefox / Safari; screen reader; the demo on the **live URL** before this push (verified against the hosted DB with the local build; to be re-checked after deploy, §9) |
+| Live URL after push | ✅ bundle hashes match; demo created and opened through the live UI; figures as above |
+| Not verified | ⚠️ real phones (emulated widths only); Firefox / Safari; screen reader; a brand-new sign-up on the live URL followed by the demo (the live check used an existing disposable account) |
 
 ### Edge-case matrix (PROJECT_PLAN §24; ◆ = listed in PS §5) — hosted, 2026-12-08 ~11:43 IST
 
@@ -657,14 +659,14 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 
 ## 9. Readiness for submission (V1)
 
-**Ready, pending the owner's push approval and the post-push live check.** All P0 requirements and the 20-row edge-case matrix are verified (§7g). Stable V1 candidate commit: recorded below after the push. `v1.0.0` tag and `v2-redesign` branch intentionally **not** created.
+**Ready.** All P0 requirements and the 20-row edge-case matrix are verified (§7g), and the live deployment was checked after the push. **Stable V1 code commit: `8bef6d8`** (pushed, deployed, verified). The commit that records this note changes only PROGRESS.md; tag that one or `8bef6d8` as `v1.0.0`. `v1.0.0` tag and `v2-redesign` branch intentionally **not** created.
 
 - Live URL: https://trip-split-olive.vercel.app/ · Repo: https://github.com/HarshilJain12/TripSplit
 - Demo access: sign up on the live site → "Try the demo trip".
 
 ## 10. Recommended next steps
 
-1. Owner: approve the push; then the agent checks the live site (bundle hashes, landing CTA, "Try the demo trip" end to end).
+1. Owner: smoke-test the live site with a fresh account: landing → "Try the demo trip" → sign up → open the demo.
 2. Owner: make sure the GitHub repository is **public** and the README renders (screenshots).
 3. Owner: run the cleanup SQL (§6) before submitting — it keeps the demo companions.
 4. Owner: decide when to tag `v1.0.0` (on the stable commit in §9) and whether to start V2 on `v2-redesign`.
@@ -701,7 +703,8 @@ delete from auth.users where email like 'tripsplit-livetest-%@example.com';
 | 2026-12-08 ~11:10 | Phases 9–10 started (compliance audit) |
 | 2026-12-08 ~11:30 | Migration 0011 (demo trip) + 6 DB tests; owner applied 0011 + companions seed + verify_security (passed) |
 | 2026-12-08 ~11:45 | Hosted demo verified; 27/27 consolidated edge-case run; width sweep + fixes |
-| 2026-12-08 ~12:30 | README, PROGRESS, PROJECT_PLAN, DATABASE updated; all gates green; committed locally |
+| 2026-12-08 ~12:05 | README, PROGRESS, PROJECT_PLAN, DATABASE updated; all gates green; committed `8bef6d8` |
+| 2026-12-08 ~12:14 | `8bef6d8` pushed (owner-approved); Vercel live, bundle hashes match; demo created and checked on the live URL |
 
 ## 12. Two-minute demo script (optional video)
 
