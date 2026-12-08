@@ -2,6 +2,8 @@ import { memo } from 'react'
 import type { Node, NodeProps } from '@xyflow/react'
 import type { RouteSection } from '@/domain/route'
 import { SECTION_LABEL } from '@/domain/transport'
+import { NODE_W, V_PAD_X } from '@/domain/layout'
+import { useCanvasOrientation } from '@/lib/canvasOrientation'
 import { roman } from './journalScene'
 
 export type RegionNodeData = { section: RouteSection; count: number }
@@ -22,6 +24,7 @@ const CHAPTER: Record<RouteSection, { n: number; line: string; ink: string; wash
 function RegionNodeView({ data }: NodeProps<RegionFlowNode>) {
   const c = CHAPTER[data.section]
   const label = SECTION_LABEL[data.section]
+  const vertical = useCanvasOrientation() === 'vertical'
   return (
     <div
       className="relative size-full rounded-sm border border-dashed"
@@ -30,8 +33,14 @@ function RegionNodeView({ data }: NodeProps<RegionFlowNode>) {
       role="group"
       aria-label={`Chapter ${c.n}, ${label.title} — ${data.count} ${data.count === 1 ? 'stop' : 'stops'}`}
     >
-      {/* The chapter title is written just above its page, so day dividers inside never cover it. */}
-      <div className="absolute bottom-full left-1 flex items-end gap-3 whitespace-nowrap pb-2" aria-hidden="true" data-tour-part>
+      {/* The chapter title is written just above its page, so day dividers inside never cover it.
+          Top to bottom it is stacked to the right of the route line, which runs down the page. */}
+      <div
+        className={'absolute bottom-full whitespace-nowrap pb-2 ' + (vertical ? 'flex flex-col gap-1' : 'left-1 flex items-end gap-3')}
+        style={vertical ? { left: V_PAD_X + NODE_W / 2 + 22 } : undefined}
+        aria-hidden="true"
+        data-tour-part
+      >
         <div>
           <p className="chapter text-[0.8125rem] leading-none" style={{ color: c.ink }}>
             Chapter {roman(c.n)}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { useChosenCanvasOrientation } from '@/lib/canvasOrientation'
 import { GuidedTour } from './GuidedTour'
 import { TourContext, type TourContextValue } from './tourContext'
 import { TourInvite } from './TourInvite'
@@ -18,6 +19,7 @@ export function TourProvider({ tripId, userId, children }: { tripId: string; use
   const location = useLocation()
   const [inviteOpen, setInviteOpen] = useState(() => readTourPref(browserStore(), userId) === null)
   const [run, setRun] = useState<Run | null>(null)
+  const layoutChosen = useChosenCanvasOrientation() !== null
   const view = viewOfPath(location.pathname, tripId)
   const step = run ? TOUR_STEPS[run.index] : undefined
 
@@ -56,7 +58,8 @@ export function TourProvider({ tripId, userId, children }: { tripId: string; use
     <TourContext.Provider value={value}>
       {children}
       <TourInvite
-        open={inviteOpen && run === null}
+        // Wait until this device's layout question (phone / computer) has been answered.
+        open={inviteOpen && run === null && layoutChosen}
         onStart={() => {
           writeTourPref(browserStore(), userId, 'started')
           start()

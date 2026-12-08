@@ -17,7 +17,7 @@ import {
   type StopType,
 } from './route'
 import { hiddenLegs, nodeIdForStop, visibleLegs } from './groupView'
-import { CARD_W, computeLayout, expandedGroupSize, GAP_X, NODE_W } from './layout'
+import { CARD_W, computeLayout, computeVerticalLayout, expandedGroupSize, expandedGroupSizeVertical, GAP_X, NODE_H, NODE_W, V_ACT_SHIFT, V_GAP, V_PAD_TOP } from './layout'
 
 let seq = 0
 function stop(name: string, key: string, section: RouteSection, extra: Partial<Stop> = {}): Stop {
@@ -222,5 +222,81 @@ describe('layout with groups', () => {
     expect(shut.positions.has(hotel.id)).toBe(false) // not drawn …
     const reopened = computeLayout(model.items, offsets, [], new Set())
     expect(reopened.positions.get(hotel.id)).toEqual(base.positions.get(hotel.id)) // … and restored, untouched
+  })
+})
+
+describe('phone layout (top to bottom)', () => {
+  /** Absolute top-left of a stop (grouped stops are stored relative to their group). */
+  const abs = (l: ReturnType<typeof computeVerticalLayout>, id: string) => {
+    const p = l.positions.get(id)!
+    const g = l.parentOf.get(id)
+    const box = g ? l.groups.get(g)! : null
+    return box ? { x: box.position.x + p.x, y: box.position.y + p.y } : p
+  }
+
+  it('follows the itinerary downwards: every stop is below the one before it', () => {
+    const l = computeVerticalLayout(model.items)
+    const ys = model.stops.map((s) => abs(l, s.id).y)
+    for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeGreaterThanOrEqual(ys[i - 1]! + NODE_H)
+  })
+
+  it('stacks the chapters down the page with the same width, no overlap', () => {
+    const l = computeVerticalLayout(model.items)
+    expect(l.regions.map((r) => r.section)).toEqual(['departure', 'exploration', 'return'])
+    for (let i = 1; i < l.regions.length; i++) {
+      const prev = l.regions[i - 1]!
+      expect(l.regions[i]!.y).toBeGreaterThan(prev.y + prev.height)
+      expect(l.regions[i]!.width).toBe(prev.width)
+      expect(l.regions[i]!.x).toBe(0)
+    }
+  })
+
+  it('steps activities to the right of the main column; other stops stay on it', () => {
+    const l = computeVerticalLayout(model.items, new Set([DELHI.id, MANALI.id]))
+    expect(abs(l, solo.id).x - abs(l, origin.id).x).toBe(V_ACT_SHIFT)
+    expect(abs(l, home.id).x).toBe(abs(l, origin.id).x)
+  })
+
+  it('collapsed groups take one card; expanded groups grow downwards with their stops', () => {
+    const open = computeVerticalLayout(model.items)
+    const shut = computeVerticalLayout(model.items, new Set([DELHI.id]))
+    const delhi = open.groups.get(DELHI.id)!
+    expect(delhi.height).toBe(expandedGroupSizeVertical(model.groupStops.get(DELHI.id)!).height)
+    expect(shut.groups.get(DELHI.id)!.width).toBe(CARD_W)
+    // what follows Delhi moves up by the difference, and sits one gap below it
+    const manaliOpen = open.groups.get(MANALI.id)!.slot.y
+    expect(manaliOpen - shut.groups.get(MANALI.id)!.slot.y).toBe(delhi.height - shut.groups.get(DELHI.id)!.height)
+    // Manali opens the next chapter: below Delhi, at the top of that chapter's page
+    const exploration = open.regions.find((r) => r.section === 'exploration')!
+    expect(exploration.y).toBeGreaterThan(delhi.slot.y + delhi.height)
+    expect(manaliOpen).toBe(exploration.y + V_PAD_TOP)
+    // within a chapter, consecutive items are one gap apart
+    expect(open.slots.get(solo.id)!.y).toBe(manaliOpen + open.groups.get(MANALI.id)!.height + V_GAP)
+    // grouped stops lie inside their group, in order
+    const ys = model.groupStops.get(DELHI.id)!.map((s) => open.slots.get(s.id)!.y)
+    for (let i = 1; i < ys.length; i++) expect(ys[i]!).toBeGreaterThan(ys[i - 1]!)
+    expect(ys.at(-1)! + NODE_H).toBeLessThanOrEqual(delhi.height)
+  })
+
+  it('never uses saved drag offsets (they belong to the left-to-right layout)', () => {
+    const l = computeVerticalLayout(model.items)
+    for (const [id, p] of l.positions) expect(p).toEqual(l.slots.get(id))
+  })
+
+  it('puts day dividers between days, as horizontal lines', () => {
+    const l = computeVerticalLayout(model.items, new Set(), new Set([solo.id, market.id]))
+    const solang = l.dayMarkers.find((m) => m.stopId === solo.id)!
+    expect(solang.groupId).toBeNull()
+    expect(solang.y).toBeLessThan(l.slots.get(solo.id)!.y)
+    const inDelhi = l.dayMarkers.find((m) => m.stopId === market.id)!
+    expect(inDelhi.groupId).toBe(DELHI.id)
+    expect(inDelhi.y).toBeLessThan(l.slots.get(market.id)!.y)
+    expect(inDelhi.y).toBeGreaterThan(l.slots.get(hotel.id)!.y + NODE_H)
+  })
+
+  it('is as wide as a phone screen at a readable zoom', () => {
+    const l = computeVerticalLayout(model.items)
+    // main column + the activity step + margins: about 1:1 on a 390 px phone
+    expect(l.regions[0]!.width).toBeLessThanOrEqual(NODE_W + V_ACT_SHIFT + 60)
   })
 })

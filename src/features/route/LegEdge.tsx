@@ -10,6 +10,8 @@ import {
 } from '@xyflow/react'
 import { AlertTriangle, Moon, Plus, Users } from 'lucide-react'
 import type { Leg, TransportMode } from '@/domain/route'
+import { V_LABEL_DROP } from '@/domain/layout'
+import { useCanvasOrientation } from '@/lib/canvasOrientation'
 import type { JourneyTiming } from '@/domain/timing'
 import { modeLabel } from '@/domain/transport'
 import { useCanvasActions } from './canvasActions'
@@ -102,16 +104,18 @@ const BADGE: Record<TransportMode, string> = {
 }
 
 /** A gentle arch for flights (quadratic curve), with its true midpoint for the controls. */
-function flightPath(sx: number, sy: number, tx: number, ty: number): [string, number, number] {
+function flightPath(sx: number, sy: number, tx: number, ty: number, vertical = false): [string, number, number] {
   const dist = Math.hypot(tx - sx, ty - sy)
-  const cx = (sx + tx) / 2
-  const cy = Math.min(sy, ty) - Math.max(36, dist * 0.22)
+  // Left to right the flight arches upwards; top to bottom it bows out to the right.
+  const cx = vertical ? Math.max(sx, tx) + Math.max(36, dist * 0.22) : (sx + tx) / 2
+  const cy = vertical ? (sy + ty) / 2 : Math.min(sy, ty) - Math.max(36, dist * 0.22)
   return [`M ${sx},${sy} Q ${cx},${cy} ${tx},${ty}`, (sx + 2 * cx + tx) / 4, (sy + 2 * cy + ty) / 4]
 }
 
 function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, selected }: EdgeProps<LegFlowEdge>) {
   const { canEdit, busy, animate, onInsertAfter, onSelectLeg } = useCanvasActions()
   const { zoom } = useViewport()
+  const vertical = useCanvasOrientation() === 'vertical'
   if (!data) return null
   // Keep the on-canvas buttons tappable when the canvas is zoomed out (they live inside the zoomed layer).
   const grow = Math.min(2, Math.max(1, 1 / zoom))
@@ -120,12 +124,19 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
   const passengers = people && (people.selected || people.count < people.total) ? people : null
   const chip = timing.overnight || timing.duration || warnings.length > 0 || !!passengers || !!spend
 
+  // Top to bottom, the vehicle, + and chip sit just below the card the connection leaves
+  // (not half-way), so they stay clear of a day divider or the next chapter's title.
+  const drop = vertical ? Math.min(V_LABEL_DROP, (targetY - sourceY) / 2) : 0
   const [path, labelX, labelY] =
     leg.mode === 'flight'
-      ? flightPath(sourceX, sourceY, targetX, targetY)
-      : Math.abs(sourceY - targetY) < 2
-        ? getStraightPath({ sourceX, sourceY, targetX, targetY })
-        : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 18 })
+      ? flightPath(sourceX, sourceY, targetX, targetY, vertical)
+      : vertical
+        ? Math.abs(sourceX - targetX) < 2
+          ? [getStraightPath({ sourceX, sourceY, targetX, targetY })[0], sourceX, sourceY + drop]
+          : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 18, centerY: sourceY + drop })
+        : Math.abs(sourceY - targetY) < 2
+          ? getStraightPath({ sourceX, sourceY, targetX, targetY })
+          : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 18 })
 
   const layers = layersFor(leg.mode, !!selected)
   const unspecified = leg.mode === 'unspecified'
@@ -174,7 +185,10 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
           title={unspecified ? 'Select transport' : modeLabel(leg.mode)}
           className="nodrag nopan group absolute flex min-h-11 min-w-11 items-center justify-center"
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY - 36 * grow}px) scale(${grow})`,
+            // The vehicle sits above the line left to right, and to its left top to bottom.
+            transform: vertical
+              ? `translate(-50%, -50%) translate(${labelX - 46 * grow}px, ${labelY}px) scale(${grow})`
+              : `translate(-50%, -50%) translate(${labelX}px, ${labelY - 36 * grow}px) scale(${grow})`,
             pointerEvents: 'all',
             zIndex: 1100,
           }}
@@ -207,7 +221,12 @@ function LegEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, t
             title={[timingText, ...warnings, passengers?.label, spend?.label].filter(Boolean).join('\n')}
             aria-label={`Journey ${timingText ?? ''}${timing.overnight ? ', overnight' : ''}${warnings.length ? `, ${warnings.length} schedule warning${warnings.length === 1 ? '' : 's'}` : ''}${passengers ? `, ${passengers.label}` : ''}${spend ? `, ${spend.label}` : ''}. Open details`}
             className="nodrag nopan absolute flex min-h-8 items-center"
-            style={{ transform: `translate(-50%, 0) translate(${labelX}px, ${labelY + 16}px)`, pointerEvents: 'all', zIndex: 1100 }}
+            style={{
+              // Under the line left to right; to its right top to bottom.
+              transform: vertical ? `translate(0, -50%) translate(${labelX + 18}px, ${labelY}px)` : `translate(-50%, 0) translate(${labelX}px, ${labelY + 16}px)`,
+              pointerEvents: 'all',
+              zIndex: 1100,
+            }}
           >
             <span
               className={

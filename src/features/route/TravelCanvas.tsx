@@ -13,8 +13,9 @@ import {
   type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus } from 'lucide-react'
-import { boundsOf, computeLayout, GROUP_TOP, MAIN_Y, NODE_H, NODE_W, offsetFor, REGION_H, type Point } from '@/domain/layout'
+import { AlertTriangle, ChevronsDownUp, ChevronsUpDown, Columns3, LayoutGrid, Maximize, MapPinned, Minus, Pause, Play, Plus, Rows3 } from 'lucide-react'
+import { boundsOf, computeLayout, computeVerticalLayout, GROUP_TOP, MAIN_Y, NODE_H, NODE_W, offsetFor, REGION_H, type Point } from '@/domain/layout'
+import { setCanvasOrientation, useCanvasOrientation } from '@/lib/canvasOrientation'
 import { visibleLegs } from '@/domain/groupView'
 import type { RouteSection } from '@/domain/route'
 import {
@@ -50,6 +51,8 @@ const MARKER_H = REGION_H - 12 - MARKER_TOP
 const FLAG_H = 36
 /** Room above the chapters for their handwritten titles (drawn just above each chapter page). */
 const FIT_PADDING = { top: '72px', bottom: '5%', x: '5%' } as const
+/** Phone layout: room above a chapter for its title when scrolling to it. */
+const TITLE_ROOM = 100
 const edgeTypes: EdgeTypes = { leg: LegEdge }
 
 export type Selection = { kind: 'stop' | 'leg' | 'group'; id: string } | null
@@ -97,15 +100,23 @@ function CanvasBody({
   const model = route.model!
   const { canEdit, busy } = route
   const [animate, setAnimate] = useState(() => !prefersReducedMotion())
+  // Phone layout (top to bottom) or computer layout (left to right): this device's choice.
+  const orientation = useCanvasOrientation()
+  const vertical = orientation === 'vertical'
+  const frameRef = useRef<HTMLDivElement>(null)
 
   const tz = trip.timezone
   // Calendar-day partitions come from the stops' DATES in itinerary order (trip timezone),
   // never from canvas coordinates.
   const breaks = useMemo(() => dayBreaks(model.stops, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
   const breakIds = useMemo(() => new Set(breaks.map((b) => b.stopId)), [breaks])
+  // Saved drag offsets belong to the left-to-right layout; the phone layout is always automatic.
   const layout = useMemo(
-    () => computeLayout(model.items, snapshot.layout, snapshot.group_layout, collapsed, breakIds),
-    [model, snapshot.layout, snapshot.group_layout, collapsed, breakIds],
+    () =>
+      vertical
+        ? computeVerticalLayout(model.items, collapsed, breakIds)
+        : computeLayout(model.items, snapshot.layout, snapshot.group_layout, collapsed, breakIds),
+    [vertical, model, snapshot.layout, snapshot.group_layout, collapsed, breakIds],
   )
   const warnings = useMemo(() => timingWarnings(model, tz, trip.start_date, trip.end_date), [model, tz, trip.start_date, trip.end_date])
   // Decoration only: a generic scene per group (from its name / stop kinds) and its number on the canvas.
@@ -170,7 +181,7 @@ function CanvasBody({
           people: people.get(stop.id) ?? null,
           spend: spend.get(stop.id) ?? null,
         },
-        draggable: canEdit && !busy,
+        draggable: canEdit && !busy && !vertical,
         selected: selection?.kind === 'stop' && selection.id === stop.id,
         connectable: false,
         deletable: false,
@@ -197,7 +208,7 @@ function CanvasBody({
           scene: scenes.get(item.group.id)?.scene ?? 'journey',
           index: scenes.get(item.group.id)?.index ?? 0,
         },
-        draggable: canEdit && !busy,
+        draggable: canEdit && !busy && !vertical,
         selected: selection?.kind === 'group' && selection.id === item.group.id,
         connectable: false,
         deletable: false,
@@ -211,6 +222,28 @@ function CanvasBody({
       }
     }
     const labelOf = new Map(breaks.map((b) => [b.stopId, b.label]))
+    if (vertical) {
+      // Top to bottom: each day divider is a line across the page (or across the group's page).
+      const pageW = layout.regions[0]?.width ?? NODE_W
+      for (const m of layout.dayMarkers) {
+        const box = m.groupId ? layout.groups.get(m.groupId) : undefined
+        out.push({
+          id: `day-${m.stopId}`,
+          type: 'dayMarker',
+          position: box ? { x: box.position.x + 10, y: box.position.y + m.y } : { x: 10, y: m.y },
+          width: (box ? box.width : pageW) - 20,
+          height: 2,
+          data: { label: labelOf.get(m.stopId) ?? '', segments: [] },
+          draggable: false,
+          selectable: false,
+          focusable: false,
+          connectable: false,
+          deletable: false,
+          zIndex: 1,
+        })
+      }
+      return out
+    }
     for (const m of layout.dayMarkers) {
       const box = m.groupId ? layout.groups.get(m.groupId) : undefined
       const gp = box ? (overrides?.[box.groupId] ?? box.position) : null
@@ -237,7 +270,7 @@ function CanvasBody({
       })
     }
     return out
-  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people, spend, scenes])
+  }, [layout, model, overrides, selection, canEdit, busy, tz, rangeTexts, warnings, breaks, people, spend, scenes, vertical])
 
   const edges = useMemo<LegFlowEdge[]>(
     () =>
@@ -336,13 +369,55 @@ function CanvasBody({
     void rf.setCenter(p.x + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 })
   }, [focus, model, collapsed, onToggleGroup, absolute, rf])
 
+  /**
+   * Phone layout: show the page at a width that fits the screen, scrolled so that flow-y
+   * `top` sits at the top of the frame (fitting a long journey whole would make it unreadable).
+   */
+  const showFromTop = useCallback(
+    (top: number, animated = true) => {
+      const frame = frameRef.current
+      const pageW = layout.regions[0]?.width
+      if (!frame || !pageW) return
+      const w = frame.clientWidth
+      const zoom = Math.max(0.5, Math.min(1.1, (w - 24) / pageW))
+      const still = !animated || prefersReducedMotion()
+      void rf.setViewport({ x: (w - pageW * zoom) / 2, y: -top * zoom + 12, zoom }, { duration: still ? 0 : 400 })
+    },
+    [layout.regions, rf],
+  )
+  const showStart = useCallback(
+    (animated = true) => showFromTop((layout.regions[0]?.y ?? 0) - TITLE_ROOM, animated),
+    [layout.regions, showFromTop],
+  )
+  // Entering the phone layout (or opening the canvas in it) starts at the top of the journey.
+  const startedVertical = useRef(false)
+  useEffect(() => {
+    if (!vertical) {
+      startedVertical.current = false
+      return
+    }
+    if (startedVertical.current || layout.regions.length === 0) return
+    startedVertical.current = true
+    showStart(false)
+  }, [vertical, layout.regions, showStart])
+  // Back to the computer layout: frame the whole journey again.
+  const wasVertical = useRef(vertical)
+  useEffect(() => {
+    if (wasVertical.current && !vertical) void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, minZoom: 0.55 })
+    wasVertical.current = vertical
+  }, [vertical, rf])
+
   const jumpTo = (section: RouteSection) => {
     const r = layout.regions.find((x) => x.section === section)
-    if (r) void rf.fitBounds({ x: r.x, y: r.y - 72, width: r.width, height: r.height + 72 }, { padding: '5%', duration: 400 })
+    if (!r) return
+    if (vertical) return showFromTop(r.y - TITLE_ROOM)
+    void rf.fitBounds({ x: r.x, y: r.y - 72, width: r.width, height: r.height + 72 }, { padding: '5%', duration: 400 })
   }
   const jumpToGroup = (groupId: string) => {
     const box = layout.groups.get(groupId)
-    if (box) void rf.fitBounds(boundsOf([{ ...box.position, width: box.width, height: box.height }])!, { padding: '8%', duration: 400 })
+    if (!box) return
+    if (vertical) return showFromTop(box.position.y - 24)
+    void rf.fitBounds(boundsOf([{ ...box.position, width: box.width, height: box.height }])!, { padding: '8%', duration: 400 })
   }
 
   // The guided tour asks to frame the whole journey (a view change only; nothing is saved).
@@ -481,9 +556,19 @@ function CanvasBody({
               {anyExpanded ? 'Collapse all' : 'Expand all'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setCanvasOrientation(vertical ? 'horizontal' : 'vertical')}
+            className={toolBtn}
+            data-tour="layout-switch"
+            title={vertical ? 'Switch to the computer layout: the journey runs left to right' : 'Switch to the phone layout: the journey runs top to bottom'}
+          >
+            {vertical ? <Columns3 className="size-4" aria-hidden="true" /> : <Rows3 className="size-4" aria-hidden="true" />}
+            {vertical ? 'Computer layout' : 'Phone layout'}
+          </button>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div ref={frameRef} className="min-h-0 flex-1">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -497,8 +582,15 @@ function CanvasBody({
             }}
             onEdgeClick={(_, edge) => onSelect({ kind: 'leg', id: edge.id })}
             onPaneClick={() => onSelect(null)}
-            fitView
+            fitView={!vertical}
+            // Phone layout: start at the top of the journey once the canvas is ready.
+            onInit={() => {
+              if (vertical) showStart(false)
+            }}
             fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1, minZoom: 0.55 }}
+            // Phone layout: the mouse wheel / two-finger scroll moves down the page; pinch still zooms.
+            panOnScroll={vertical}
+            zoomOnScroll={!vertical}
             minZoom={0.2}
             maxZoom={1.75}
             nodesConnectable={false}
@@ -507,7 +599,7 @@ function CanvasBody({
             selectionKeyCode={null}
             multiSelectionKeyCode={null}
             zoomOnDoubleClick={false}
-            aria-label="Trip canvas. Drag to pan, pinch or scroll to zoom."
+            aria-label={vertical ? 'Trip canvas, top to bottom. Drag or scroll to move, pinch to zoom.' : 'Trip canvas. Drag to pan, pinch or scroll to zoom.'}
             className="canvas-paper"
           >
             {/* Decorative map paper + compass: pans and zooms with the journey, never takes a click. */}
@@ -555,9 +647,9 @@ function CanvasBody({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 400 })}
-                  aria-label="Fit the whole journey"
-                  title="Fit the whole journey"
+                  onClick={() => (vertical ? showStart() : void rf.fitView({ padding: FIT_PADDING, maxZoom: 1, duration: 400 }))}
+                  aria-label={vertical ? 'Back to the start of the journey' : 'Fit the whole journey'}
+                  title={vertical ? 'Back to the start of the journey' : 'Fit the whole journey'}
                   className="inline-flex size-11 items-center justify-center border-l border-line text-forest hover:bg-forest/10"
                 >
                   <Maximize className="size-4" aria-hidden="true" />
@@ -574,7 +666,7 @@ function CanvasBody({
                 </button>
               </div>
             </Panel>
-            {canEdit && (
+            {canEdit && !vertical && (
               <Panel position="bottom-right">
                 <button
                   type="button"

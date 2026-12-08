@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import { useCanvasOrientation } from '@/lib/canvasOrientation'
 import { AlertTriangle, MoreHorizontal } from 'lucide-react'
 import type { Stop, StopType } from '@/domain/route'
 import { STATUS_LABEL } from '@/domain/timing'
@@ -53,6 +54,7 @@ const hidden = { opacity: 0, pointerEvents: 'none' as const, width: 1, height: 1
 
 function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
   const { stop, timeText, durationText, warnings, people, spend } = data
+  const vertical = useCanvasOrientation() === 'vertical'
   const unscheduled = !stop.arrival_at && !stop.departure_at
   const second = [durationText, stop.schedule_tentative ? 'Tentative' : null].filter(Boolean).join(' · ')
   const { onSelectStop } = useCanvasActions()
@@ -66,8 +68,8 @@ function StopNodeView({ data, selected }: NodeProps<StopFlowNode>) {
 
   return (
     <div className="relative size-full" data-stop-id={stop.id} data-category={type} data-tour="stop">
-      <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
-      <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
+      <Handle type="target" position={vertical ? Position.Top : Position.Left} isConnectable={false} style={hidden} />
+      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} isConnectable={false} style={hidden} />
       <div
         className={
           `ephemera ${c.paper} absolute inset-0 flex flex-col rounded-sm py-2 ` +

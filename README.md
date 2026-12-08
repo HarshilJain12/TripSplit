@@ -64,6 +64,10 @@ for three people only, and **estimates** on the upcoming legs that never touch t
 - **Estimates and a trip budget**, kept visibly separate from real money.
 - **Per-user demo trip** (above).
 - **Reduced motion:** canvas animations respect the system setting and can be switched off.
+- **Phone layout.** The first time you open a trip, TripSplit asks whether you are on a phone or a computer (and suggests one
+  for your screen). On a phone the journey runs **top to bottom**: chapters stacked down the page, activities stepping slightly to
+  the side, day dividers across the page, the vehicle and + on every connection. On a computer it runs left to right as before.
+  Switch any time with **Phone layout / Computer layout** in the canvas toolbar; the choice is remembered on that device.
 - **Guided tour.** On the first trip you open, TripSplit asks "Every journey starts somewhere." and offers a one-minute, 10-step
   spotlight tour of the real interface (chapters, moving around the canvas, inserting stops, location groups, transport, stop details,
   Timeline, Members, Expenses, Analysis). It switches views by itself, adapts when something is missing (no location group yet, a
@@ -169,7 +173,7 @@ Never put the `service_role` / secret key or the database password in the fronte
 npm run dev        # http://localhost:5173
 npm run typecheck
 npm run lint
-npm test           # 370 tests: unit + property-based + database/security tests (in-process Postgres, no external services)
+npm test           # 377 tests: unit + property-based + database/security tests (in-process Postgres, no external services)
 npm run build      # type-check + production build into dist/
 ```
 
@@ -180,7 +184,7 @@ app so deep links work.
 
 ## Testing and verification
 
-* **370 automated tests** (24 files): money parsing and formatting, equal/exact splits, eligibility, balances, settlement (circular debts,
+* **377 automated tests** (24 files): money parsing and formatting, equal/exact splits, eligibility, balances, settlement (circular debts,
   brute-force equivalence up to 8 people, the simplified fallback, determinism), day bucketing, fractional ordering, the trip report, plus
   property-based tests (allocations sum to the total, balances sum to 0, the payments zero every balance, no payment to yourself, results
   independent of input order). The real migrations run in PGlite with the Supabase roles to test Row-Level Security, every RPC's rules,
@@ -199,7 +203,8 @@ app so deep links work.
 * One currency per trip, no conversion. Receipt uploads are not built.
 * Real-time sync needs a connection; offline edits are not queued.
 * Invite codes do not expire (admins can rotate or disable them).
-* Collapsing a location group, and having seen the guided tour, are remembered per browser.
+* Collapsing a location group, having seen the guided tour, and the phone / computer layout are remembered per browser.
+* The phone layout is always arranged automatically; dragging cards to tidy the page works in the computer layout.
 
 ## Open-source libraries
 

@@ -85,7 +85,10 @@ export interface CanvasLayout {
 export interface DayMarkerSlot {
   /** The stop starting the day (the break), as given in `breaks`. */
   stopId: string
+  /** Left-to-right layout: x of the vertical separator line (0 in the phone layout). */
   x: number
+  /** Phone (top-to-bottom) layout: y of the horizontal separator line (0 in the left-to-right layout). */
+  y: number
   /** Set when the separator sits inside an expanded group (between two of its stops). */
   groupId: string | null
 }
@@ -146,7 +149,7 @@ export function computeLayout(
         // Make room and centre the separator in the widened gap.
         x += DAY_GAP
         const before = i > 0 ? gap + DAY_GAP : REGION_PAD_X + DAY_GAP
-        dayMarkers.push({ stopId: first.id, x: x - before / 2, groupId: null })
+        dayMarkers.push({ stopId: first.id, x: x - before / 2, y: 0, groupId: null })
       }
       if (item.kind === 'stop') {
         place(item.stop.id, { x, y: rowY(item.stop.node_type) }, offsetById.get(item.stop.id))
@@ -175,7 +178,7 @@ export function computeLayout(
           if (breaks.has(stop.id)) {
             lx += DAY_GAP
             // Relative to the group, so the separator travels with a dragged group.
-            dayMarkers.push({ stopId: stop.id, x: lx - (GAP_IN + DAY_GAP) / 2, groupId: gid })
+            dayMarkers.push({ stopId: stop.id, x: lx - (GAP_IN + DAY_GAP) / 2, y: 0, groupId: gid })
           }
         }
         parentOf.set(stop.id, gid)
@@ -188,6 +191,122 @@ export function computeLayout(
     const width = Math.max(x + REGION_PAD_X - cursor, REGION_PAD_X * 2 + NODE_W)
     regions.push({ section, x: cursor, y: 0, width, height: REGION_H, count })
     cursor += width + REGION_GAP
+  }
+  return { slots, positions, groups, parentOf, regions, dayMarkers }
+}
+
+/* ---- Phone layout: the same journey, top to bottom ---------------------------
+ * Chapters are stacked down the page; stops follow each other downwards in one
+ * column and activities step a little to the right (the vertical twin of hanging
+ * below the line). Saved drag offsets belong to the left-to-right layout, so they
+ * are not applied here: positions are the automatic slots. Pure geometry.
+ */
+export const V_PAD_X = 28
+/** Space above the first item of a chapter. */
+export const V_PAD_TOP = 36
+export const V_PAD_BOTTOM = 28
+/** Vertical gap between consecutive items (holds the vehicle badge and the + button). */
+export const V_GAP = 104
+/** Gap between stops inside an expanded group. */
+export const V_GAP_IN = 88
+/** How far an activity steps to the right of the main column. */
+export const V_ACT_SHIFT = 112
+/** Extra space where a new calendar day starts (holds the day label). */
+export const V_DAY_GAP = 56
+/** Room between chapters for the next chapter's title (drawn just above its page). */
+export const V_REGION_GAP = 136
+/**
+ * A day divider sits just above the card that starts the day (the connection's
+ * vehicle and + sit just below the card before it, so the two never meet).
+ */
+export const V_DAY_LINE = 20
+/** Where a connection's vehicle, + and journey chip sit: this far below the card it leaves. */
+export const V_LABEL_DROP = 52
+const V_GROUP_PAD_Y = 20
+
+function colX(type: StopType): number {
+  return rowFor(type) === 1 ? V_ACT_SHIFT : 0
+}
+
+export function expandedGroupSizeVertical(stops: readonly Stop[], breaks: ReadonlySet<string> = new Set()): { width: number; height: number } {
+  const n = Math.max(stops.length, 1)
+  const shifted = stops.some((s) => rowFor(s.node_type) === 1)
+  const width = GROUP_PAD_X * 2 + NODE_W + (shifted ? V_ACT_SHIFT : 0)
+  const height = GROUP_HEADER_H + V_GROUP_PAD_Y * 2 + n * NODE_H + (n - 1) * V_GAP_IN + innerBreaks(stops, breaks) * V_DAY_GAP
+  return { width, height }
+}
+
+export function computeVerticalLayout(
+  items: readonly RouteItem[],
+  collapsed: ReadonlySet<string> = new Set(),
+  breaks: ReadonlySet<string> = new Set(),
+): CanvasLayout {
+  const slots = new Map<string, Point>()
+  const positions = new Map<string, Point>()
+  const groups = new Map<string, GroupBox>()
+  const parentOf = new Map<string, string>()
+  const regions: Region[] = []
+  const dayMarkers: DayMarkerSlot[] = []
+  const place = (id: string, slot: Point) => {
+    slots.set(id, slot)
+    positions.set(id, slot)
+  }
+  // Every chapter gets the same width, so the page reads as one column.
+  const anyShift = items.some((i) => (i.kind === 'stop' ? [i.stop] : i.stops).some((s) => rowFor(s.node_type) === 1))
+  const width = V_PAD_X * 2 + NODE_W + (anyShift ? V_ACT_SHIFT : 0)
+  const x0 = V_PAD_X
+
+  let cursor = 0
+  for (const section of SECTION_ORDER) {
+    const inSection = items.filter((i) => i.section === section)
+    let y = cursor + V_PAD_TOP
+    let count = 0
+    inSection.forEach((item, i) => {
+      const gap = i > 0 ? V_GAP : 0
+      y += gap
+      const first = item.kind === 'stop' ? item.stop : item.stops[0]!
+      if (breaks.has(first.id)) {
+        y += V_DAY_GAP
+        dayMarkers.push({ stopId: first.id, x: 0, y: y - V_DAY_LINE, groupId: null })
+      }
+      if (item.kind === 'stop') {
+        place(item.stop.id, { x: x0 + colX(item.stop.node_type), y })
+        y += NODE_H
+        count += 1
+        return
+      }
+      const gid = item.group.id
+      count += item.stops.length
+      if (collapsed.has(gid)) {
+        const slot = { x: x0 + NODE_W / 2 - CARD_W / 2, y }
+        place(gid, slot)
+        groups.set(gid, { groupId: gid, collapsed: true, slot, position: slot, width: CARD_W, height: CARD_H })
+        y += CARD_H
+        return
+      }
+      const size = expandedGroupSizeVertical(item.stops, breaks)
+      const slot = { x: x0 - GROUP_PAD_X, y }
+      place(gid, slot)
+      groups.set(gid, { groupId: gid, collapsed: false, slot, position: slot, ...size })
+      let ly = GROUP_HEADER_H + V_GROUP_PAD_Y
+      item.stops.forEach((stop, j) => {
+        if (j > 0) {
+          ly += V_GAP_IN
+          if (breaks.has(stop.id)) {
+            ly += V_DAY_GAP
+            // Relative to the group container.
+            dayMarkers.push({ stopId: stop.id, x: 0, y: ly - V_DAY_LINE, groupId: gid })
+          }
+        }
+        parentOf.set(stop.id, gid)
+        place(stop.id, { x: GROUP_PAD_X + colX(stop.node_type), y: ly })
+        ly += NODE_H
+      })
+      y += size.height
+    })
+    const height = Math.max(y + V_PAD_BOTTOM - cursor, V_PAD_TOP + NODE_H + V_PAD_BOTTOM)
+    regions.push({ section, x: 0, y: cursor, width, height, count })
+    cursor += height + V_REGION_GAP
   }
   return { slots, positions, groups, parentOf, regions, dayMarkers }
 }

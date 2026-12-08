@@ -62,8 +62,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
     title: 'Find your way around',
     variants: [
       {
-        targets: ['zoom-controls', 'auto-arrange'],
+        // Editors in the computer layout (Auto Arrange is only there).
+        targets: ['auto-arrange', 'zoom-controls'],
         body: 'Drag the paper to pan; scroll, pinch or use these buttons to zoom. Drag cards to tidy the page. That never changes your itinerary order, and Auto Arrange puts everything back in place.',
+      },
+      {
+        targets: ['zoom-controls', 'layout-switch'],
+        body: 'Drag the paper to move around; scroll, pinch or use these buttons to zoom. The toolbar switches between the phone layout (top to bottom) and the computer layout (left to right).',
       },
       {
         targets: [],

@@ -6,6 +6,7 @@ import { useRoute } from '@/features/route/routeContext'
 import { TravelCanvas, type Selection } from '@/features/route/TravelCanvas'
 import { useCollapsedGroups } from '@/features/route/useCollapsedGroups'
 import { Alert } from '@/ui/Alert'
+import { useCanvasOrientation } from '@/lib/canvasOrientation'
 
 /**
  * The interactive journey canvas. All data comes from the shared route
@@ -39,9 +40,12 @@ export default function CanvasView() {
     [route.model, setAll],
   )
 
-  const hint = route.canEdit
-    ? 'Use + on a connection to insert a stop. Drag a card or a group’s header to tidy the layout — it never changes the itinerary order.'
-    : 'You can view this trip but not change it.'
+  const vertical = useCanvasOrientation() === 'vertical'
+  const hint = !route.canEdit
+    ? 'You can view this trip but not change it.'
+    : vertical
+      ? 'Your journey runs top to bottom. Tap + on a connection to insert a stop, or a card to open it.'
+      : 'Use + on a connection to insert a stop. Drag a card or a group’s header to tidy the layout — it never changes the itinerary order.'
 
   return (
     <div className="flex h-full min-h-0 flex-col">

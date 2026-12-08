@@ -7,7 +7,8 @@ import { useTour } from './tourContext'
 const CONTROLS: readonly [string, string][] = [
   ['Pan', 'Drag the paper (one finger on a phone).'],
   ['Zoom', 'Scroll or pinch, or use − and +; the frame button fits the whole journey.'],
-  ['Tidy the page', 'Drag a card or a group’s header. Your itinerary order never changes; Auto Arrange puts everything back.'],
+  ['Tidy the page', 'Drag a card or a group’s header. Your itinerary order never changes; Auto Arrange puts everything back. (Computer layout only.)'],
+  ['Phone or computer', 'Phone layout runs the journey top to bottom; computer layout runs it left to right. Switch in the canvas toolbar.'],
   ['Insert a stop', 'Click the + on a connection; Add stop adds one at the end.'],
   ['Open details', 'Click a stop or a connection’s vehicle; “Open page” opens a location group.'],
   ['Jump around', 'Departure, Exploration, Return and the Places list in the toolbar.'],

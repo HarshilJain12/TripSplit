@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import { useCanvasOrientation } from '@/lib/canvasOrientation'
 import { ChevronsDownUp, ChevronsUpDown, MoreHorizontal, Plus } from 'lucide-react'
 import type { LocationGroup } from '@/domain/route'
 import { useCanvasActions } from './canvasActions'
@@ -77,12 +78,13 @@ function GroupContainerView({ data, selected }: NodeProps<GroupFlowNode>) {
  */
 function GroupCardView({ data, selected }: NodeProps<GroupCardFlowNode>) {
   const { onToggleGroup, onSelectGroup } = useCanvasActions()
+  const vertical = useCanvasOrientation() === 'vertical'
   const { group } = data
   const tilt = tiltFor(group.id, 2.4)
   return (
     <div className="relative size-full" data-group-id={group.id} data-tour="group">
-      <Handle type="target" position={Position.Left} isConnectable={false} style={hidden} />
-      <Handle type="source" position={Position.Right} isConnectable={false} style={hidden} />
+      <Handle type="target" position={vertical ? Position.Top : Position.Left} isConnectable={false} style={hidden} />
+      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} isConnectable={false} style={hidden} />
       <div
         className={'polaroid polaroid-print absolute inset-0 flex flex-col px-2.5 pb-1 pt-2.5 ' + (selected ? 'outline-2 outline-offset-2 outline-terracotta' : '')}
         style={{ transform: `rotate(${tilt}deg)` }}
